@@ -160,11 +160,11 @@ async function testConnection(sync) {
 const canon = (v) => Array.isArray(v) ? `[${v.map(canon).join(',')}]`
   : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',')}}`
   : JSON.stringify(v);
-const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {} });
+const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', color: h.color || '', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {} });
 
 function mergeInto(h, d) {
   let diff = false;
-  if ((d.nameAt || 0) > (h.nameAt || 0)) { h.name = d.name; h.nameAt = d.nameAt; h.emoji = d.emoji || h.emoji; diff = true; }
+  if ((d.nameAt || 0) > (h.nameAt || 0)) { h.name = d.name; h.nameAt = d.nameAt; h.emoji = d.emoji || h.emoji; h.color = d.color || h.color; diff = true; }
   for (const col of COLS) {
     h[col] ||= {};
     for (const [k, v] of Object.entries(d[col] || {})) {
@@ -288,61 +288,142 @@ function checkJoinHash() {
   askJoin(d);
 }
 
+// ---------------------------------------------------------------- icone, colori, reparti
+const IC = {
+  back: '<path d="m15 5-7 7 7 7"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  house: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  home: '<path d="M3 9.5 12 4l9 5.5V20H3z"/><path d="M8 20v-6h8v6"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  qr: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M14 14h2v2M20 14v6h-6v-2"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  cart: '<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
+  box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
+};
+const icon = (n, s = 22, w = 2.2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+
+const HOUSE_COLORS = [['Verde', '#2E7D4F'], ['Blu', '#2F5DA8'], ['Petrolio', '#1F6F78'], ['Viola', '#6B3FA0'], ['Rosso', '#B83A2E'], ['Marrone', '#8A5A2B']];
+const houseColor = (h) => (h && h.color) || HOUSE_COLORS[0][1];
+
+// Reparti nell'ordine in cui di solito si gira il supermercato
+const REPARTI = [
+  ['Frutta e verdura', '#1F6B35', '#D7F2DC', 'mel[ae]|pera|pere\\b|banan|aranc|limon|mandarin|clementin|kiwi|uva|frag|pesc[ah]|albicocc|anguri|melone|ananas|insalat|lattug|rucola|spinac|pomodor|zucchin|melanzan|peperon|carot|cipoll|aglio|patat|broccol|cavol|finocch|sedano|funghi|basilico|prezzemol|zucca|avocado|frutta|verdur|ciliegi|prugn|fichi|mirtill|lampon'],
+  ['Carne e pesce', '#9E2A2A', '#FBDCDC', 'carne|pollo|tacchin|manzo|maiale|vitell|salsicc|hamburger|macinat|bistecc|fettin|prosciutt|salam|mortadell|bresaol|speck|wurstel|pancett|pesce|salmone|merluzz|gamber|cozze|vongol|orata|branzin|polp|calamar'],
+  ['Latticini e uova', '#1D4E9E', '#DCE8FF', 'latte|yogurt|jogurt|burro|panna|formagg|mozzarell|parmigian|grana|ricott|mascarpon|stracchin|gorgonzol|pecorin|scamorz|provola|uov[ao]|kefir|philadelphia'],
+  ['Forno e colazione', '#8A4B00', '#FFE7B8', 'pane|panin|focacc|grissin|fette biscott|biscott|cornett|brioche|merend|cereal|muesli|marmellat|confettur|nutella|miele|caff|\\bt[eè]\\b|tisan|cacao|torta|piadin'],
+  ['Dispensa', '#7A4A1E', '#F3E2CF', 'pasta|spaghett|penne|fusill|rigaton|lasagn|riso|farina|zucchero|\\bsale\\b|olio|aceto|passata|pelati|sugo|pesto|legumi|ceci|fagiol|lenticch|tonno|sgombr|mais|olive|spezie|pepe|dado|brodo|cracker|patatine|snack|cioccolat|caramell|maionese|ketchup|lievito'],
+  ['Surgelati', '#0E6577', '#D3F1F6', 'surgel|gelat|bastoncin|ghiaccio|piselli'],
+  ['Bevande', '#2C6E5A', '#D5F0E6', 'acqua|vino|birra|succo|bibit|coca|aranciata|spremut|liquor|prosecco|spumante|chinotto|gassosa'],
+  ['Casa e pulizia', '#6A2E8C', '#F1DEFA', 'detersiv|piatti|lavastovigl|bucato|ammorbid|candeggin|sgrassat|spugn|carta|scottex|sacchett|spazzatur|alluminio|pellicol|tovagliol|\\bpile\\b|lampadin|anticalcare|ammoniac|alcol'],
+  ['Igiene e cura', '#9C2A6A', '#FADCEC', 'shampoo|balsamo|bagnoschiuma|docciaschiuma|sapone|dentifric|spazzolin|deodorant|assorbent|pannolin|rasoi|crema|cotton|cerott|salviett|igienic|collutorio'],
+  ['Altro', '#5C4F48', '#ECE3DC', ''],
+].map(([name, ink, tint, re]) => ({ name, ink, tint, re: re ? new RegExp(re, 'i') : null }));
+const repByName = (n) => REPARTI.find((r) => norm(r.name) === norm(n));
+const guessRep = (name) => (REPARTI.find((r) => r.re && r.re.test(name)) || REPARTI[REPARTI.length - 1]).name;
+const catOf = (h, o) => o.cat || (o.productId && h.products[o.productId]?.cat) || guessRep(o.name);
+const repStyle = (cat) => { const r = repByName(cat) || REPARTI[REPARTI.length - 1]; return `--ci:${r.ink};--ct:${r.tint}`; };
+
 // ---------------------------------------------------------------- navigazione e render
 function openHouse(id) {
   ui.view = 'house'; ui.houseId = id; ui.listId = null;
   S.lastHouse = id; save();
+  window.scrollTo(0, 0);
   render();
   scheduleSync(id, 50);
 }
 function goHome() { ui.view = 'home'; ui.houseId = null; S.lastHouse = null; save(); render(); }
 
+const barFrom = {};
 function render() {
   const app = $('#app');
-  // conserva il testo che l'utente sta scrivendo
   const a = document.activeElement;
   const keep = a && a.id && app.contains(a) ? { id: a.id, v: a.value, s: a.selectionStart } : null;
   if (ui.view === 'house' && !house()) ui.view = 'home';
+  const color = ui.view === 'house' ? houseColor(house()) : HOUSE_COLORS[0][1];
+  document.documentElement.style.setProperty('--house', color);
+  $('meta[name="theme-color"]').setAttribute('content', color);
   app.innerHTML = ui.view === 'home' ? viewHome() : viewHouse();
   if (keep) { const e = document.getElementById(keep.id); if (e) { e.value = keep.v; e.focus(); try { e.setSelectionRange(keep.s, keep.s); } catch { /* niente */ } } }
+  ui.anim = null; ui.fresh = null;
+  // la barra di avanzamento scorre dal valore precedente al nuovo
+  const bar = $('.bar i', app);
+  if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to; barFrom[bar.dataset.key] = bar.dataset.to; }));
   hydratePhotos(app);
 }
 
 function viewHome() {
   const hs = Object.values(S.houses).sort(byName);
   return `
-  <header class="bar"><h1>🛒 Spesa di Casa</h1><button class="icon-btn" data-act="settings" aria-label="Impostazioni">⚙️</button></header>
+  <header class="hero">
+    <div class="hero-top"><span class="house-pill">${icon('house', 18)}<span>Spesa di Casa</span></span><span class="grow"></span>
+      <button class="hbtn" data-act="settings" aria-label="Impostazioni">${icon('gear')}</button></div>
+    <div class="hero-row"><div><h1>Le tue case</h1><div class="sub">${hs.length ? `${hs.length} ${hs.length === 1 ? 'casa' : 'case'}` : 'Inizia creando la prima'}</div></div></div>
+  </header>
   <main>
     ${hs.length ? hs.map((h) => {
       const toBuy = live(h, 'items').filter((i) => !i.done).length;
       const inv = live(h, 'inventory').length;
-      return `<button class="house-card" data-act="open-house" data-id="${h.id}">
-        <div class="emoji">${esc(h.emoji || '🏠')}</div>
-        <div class="grow"><div class="t">${esc(h.name)}</div><div class="s">${toBuy} da comprare · ${inv} in casa</div></div>
+      return `<button class="house-card" data-act="open-house" data-id="${h.id}" style="--house:${houseColor(h)}">
+        <span class="hc-icon">${esc(h.emoji || '🏠')}</span>
+        <span class="grow"><span class="t">${esc(h.name)}</span><br><span class="s">${toBuy} da comprare · ${inv} in casa</span></span>
         <span class="dot ${h.sync ? h.status || 'ok' : 'local'}" data-dot="${h.id}"></span></button>`;
-    }).join('') : `<div class="empty"><div class="big">🏡</div>Nessuna casa ancora.<br>Creane una o unisciti a quella di qualcun altro con il QR code.</div>`}
+    }).join('') : `<div class="empty"><div class="big">${icon('house', 34)}</div>Nessuna casa ancora.<br>Creane una o unisciti a quella di qualcun altro con il QR code.</div>`}
   </main>
   <div class="bottom-actions">
-    <button class="btn grow" data-act="scan">📷 Unisciti con QR</button>
-    <button class="btn primary grow" data-act="new-house">＋ Nuova casa</button>
+    <button class="btn grow" data-act="scan">${icon('scan')} Unisciti</button>
+    <button class="btn dark grow" data-act="new-house">${icon('plus')} Nuova casa</button>
   </div>`;
 }
 
 function viewHouse() {
   const h = house();
-  const toBuy = live(h, 'items').filter((i) => !i.done).length;
-  const tabs = [['list', '📝', 'Lista', toBuy], ['inv', '🏠', 'Inventario'], ['prod', '📸', 'Prodotti']];
+  let title, stat = '', sub = '', bar = '';
+  if (ui.tab === 'list') {
+    const cur = currentList(h);
+    const its = cur ? live(h, 'items').filter((i) => i.listId === cur.id) : [];
+    const n = its.filter((i) => i.done).length;
+    title = esc(cur ? cur.name : 'Spesa');
+    if (its.length) {
+      stat = `<div class="stat"><b>${n}</b><span>/${its.length}</span><small>nel carrello</small></div>`;
+      const key = `${h.id}:${cur.id}`, to = Math.round((n / its.length) * 100) + '%';
+      bar = `<div class="bar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${its.length}" aria-label="Presi"><i style="width:${barFrom[key] || to}" data-to="${to}" data-key="${key}"></i></div>`;
+    } else sub = 'Lista vuota';
+  } else if (ui.tab === 'inv') {
+    const all = live(h, 'inventory');
+    const soon = all.filter((i) => i.exp && (new Date(i.exp + 'T00:00') - new Date(new Date().toDateString())) / 864e5 <= 3).length;
+    const out = all.filter((i) => !(i.qty > 0)).length;
+    title = 'In casa';
+    sub = [`${all.length} prodotti`, soon && `${soon} in scadenza`, out && `${out} finiti`].filter(Boolean).join(' · ');
+  } else {
+    title = 'Prodotti';
+    const n = live(h, 'products').length;
+    sub = n ? `${n} prodotti con foto` : 'Il catalogo di casa';
+  }
+  const toBuy = live(h, 'items').filter((i) => !i.done && i.listId === currentList(h)?.id).length;
+  const tabs = [['list', 'list', 'Lista', toBuy], ['inv', 'home', 'In casa'], ['prod', 'camera', 'Prodotti']];
   const body = ui.tab === 'list' ? viewList(h) : ui.tab === 'inv' ? viewInv(h) : viewProd(h);
   return `
-  <header class="bar">
-    <button class="icon-btn" data-act="home" aria-label="Indietro">‹</button>
-    <h1>${esc(h.emoji || '🏠')} ${esc(h.name)}</h1>
-    <button class="icon-btn" data-act="sync-info" aria-label="Stato sincronizzazione"><span class="dot ${h.sync ? h.status || 'ok' : 'local'}" data-dot="${h.id}"></span></button>
-    <button class="icon-btn" data-act="share" aria-label="Condividi">🔗</button>
-    <button class="icon-btn" data-act="house-settings" aria-label="Impostazioni casa">⚙️</button>
+  <header class="hero">
+    <div class="hero-top">
+      <button class="house-pill" data-act="home" aria-label="Cambia casa">${esc(h.emoji || '🏠')}<span>${esc(h.name)}</span>${icon('chev', 14, 2.8)}</button>
+      <span class="grow"></span>
+      <button class="hbtn" data-act="sync-info" aria-label="Stato sincronizzazione"><span class="dot ${h.sync ? h.status || 'ok' : 'local'}" data-dot="${h.id}"></span></button>
+      <button class="hbtn" data-act="share" aria-label="Condividi con QR">${icon('qr', 20)}</button>
+      <button class="hbtn" data-act="house-settings" aria-label="Impostazioni casa">${icon('gear', 20)}</button>
+    </div>
+    <div class="hero-row"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${stat}</div>
+    ${bar}
   </header>
   <main>${body}</main>
-  <nav class="tabs">${tabs.map(([k, e, l, n]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}"><span class="e">${e}</span><span>${l}${n ? `<span class="badge">${n}</span>` : ''}</span></button>`).join('')}</nav>`;
+  <nav class="pillnav">${tabs.map(([k, ic, l, n]) => ui.tab === k
+    ? `<button class="on" data-act="tab" data-tab="${k}" aria-current="page">${icon(ic, 20)}<span>${l}</span>${n ? `<span class="n">${n}</span>` : ''}</button>`
+    : `<button data-act="tab" data-tab="${k}" aria-label="${l}">${icon(ic, 22, 2)}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</nav>`;
 }
 
 function currentList(h) {
@@ -354,28 +435,33 @@ function viewList(h) {
   const lists = live(h, 'lists').sort((a, b) => (a.created || a.at) - (b.created || b.at));
   const cur = currentList(h);
   const chips = `<div class="chips">${lists.map((l) => `<button class="chip ${cur && l.id === cur.id ? 'on' : ''}" data-act="pick-list" data-id="${l.id}">${esc(l.name)}</button>`).join('')}
-    <button class="chip" data-act="new-list">＋ Lista</button>${cur ? `<button class="chip" data-act="edit-list">✎</button>` : ''}</div>`;
-  if (!cur) return chips + `<div class="empty"><div class="big">📝</div>Nessuna lista. Creane una con “＋ Lista”.</div>`;
+    <button class="chip" data-act="new-list">${icon('plus', 16, 2.6)} Lista</button>${cur ? `<button class="chip" data-act="edit-list" aria-label="Rinomina o elimina la lista">${icon('pencil', 16)}</button>` : ''}</div>`;
+  if (!cur) return chips + `<div class="empty"><div class="big">${icon('list', 34)}</div>Nessuna lista. Creane una con “Lista”.</div>`;
   const items = live(h, 'items').filter((i) => i.listId === cur.id);
-  const todo = items.filter((i) => !i.done).sort(byName);
-  const done = items.filter((i) => i.done).sort(byName);
+  const done = items.filter((i) => i.done);
   const names = [...new Set([...live(h, 'products'), ...live(h, 'inventory')].map((p) => p.name))];
-  const row = (i) => `<div class="row ${i.done ? 'done' : ''}">
-      <button class="check" data-act="toggle" data-id="${i.id}" aria-label="Preso">${i.done ? '✓' : ''}</button>
-      ${thumb(i.photo, i.name)}
-      <button class="main" data-act="edit-item" data-id="${i.id}"><div class="name">${esc(i.name)}</div>
-        <div class="meta">${i.qty && (i.qty != 1 || i.unit) ? `<span>${fmtQty(i.qty)} ${esc(i.unit || '')}</span>` : ''}${i.note ? `<span>${esc(i.note)}</span>` : ''}</div></button>
+  const groups = {};
+  for (const i of items) (groups[catOf(h, i)] ||= []).push(i);
+  const order = (c) => { const k = REPARTI.findIndex((r) => r.name === c); return k < 0 ? REPARTI.length - 1.5 : k; };
+  const row = (i, cat) => `<div class="item ${i.done ? 'is-done' : ''} ${ui.anim === i.id ? 'anim' : ''} ${ui.fresh && ui.fresh === i.id ? 'fresh' : ''}" data-act="toggle" data-id="${i.id}" role="button" tabindex="0" aria-pressed="${!!i.done}">
+      <button class="thumb-btn" data-act="edit-item" data-id="${i.id}" aria-label="Dettagli di ${esc(i.name)}" style="${repStyle(cat)}">${thumb(i.photo, i.name)}</button>
+      <span class="main"><span class="iname">${esc(i.name)}</span>${i.note ? `<span class="imeta">${esc(i.note)}</span>` : ''}</span>
+      ${i.qty && (i.qty != 1 || i.unit) ? `<span class="iqty">${fmtQty(i.qty)} ${esc(i.unit || '')}</span>` : ''}
+      <span class="check">${icon('check', 16, 3.4)}</span>
     </div>`;
+  const grp = Object.keys(groups).sort((a, b) => order(a) - order(b)).map((c) => `<section class="grp">
+      <span class="cat-pill" style="${repStyle(c)}">${esc(c)}</span>
+      ${groups[c].sort(byName).map((i) => row(i, c)).join('')}</section>`).join('');
   return chips + `
     <form class="add-row" data-form="add-item">
-      <input id="add-item" list="names" placeholder="Aggiungi… (es. 2 latte)" autocomplete="off" enterkeyhint="done">
+      <input id="add-item" list="names" placeholder="Cosa manca? (es. 2 latte)" autocomplete="off" enterkeyhint="done" aria-label="Aggiungi alla lista">
       <datalist id="names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-      <button class="btn primary" type="submit" aria-label="Aggiungi">＋</button>
+      <button class="btn dark" type="submit" aria-label="Aggiungi">${icon('plus', 24, 3)}</button>
     </form>
-    ${todo.length ? `<div class="rows">${todo.map(row).join('')}</div>` : `<div class="empty">${done.length ? '🎉 Hai preso tutto!' : 'La lista è vuota.'}</div>`}
-    ${done.length ? `<div class="section-title"><span>Nel carrello (${done.length})</span>
-      <span style="display:flex;gap:6px"><button class="btn small soft" data-act="to-inventory">➜ In inventario</button><button class="btn small" data-act="clear-done">Rimuovi</button></span></div>
-      <div class="rows">${done.map(row).join('')}</div>` : ''}`;
+    ${done.length ? `<div class="cartbar"><span class="t">${icon('cart', 20)} ${done.length} nel carrello</span>
+      <button class="btn small primary" data-act="to-inventory">${icon('home', 16)} In casa</button><button class="btn small soft" data-act="clear-done">Togli</button></div>` : ''}
+    ${items.length ? grp + `<p class="center muted small">Tocca una voce per metterla nel carrello · tocca l’immagine per i dettagli</p>`
+      : `<div class="empty"><div class="big">${icon('cart', 34)}</div>La lista è vuota.<br>Scrivi qui sopra cosa manca.</div>`}`;
 }
 
 function expiryTag(d) {
@@ -395,18 +481,18 @@ function viewInv(h) {
   const list = all.filter((i) => (ui.loc === 'Tutti' || i.loc === ui.loc) && (!q || norm(i.name).includes(q))).sort(byName);
   const out = list.filter((i) => !(i.qty > 0));
   const ok = list.filter((i) => i.qty > 0);
-  const row = (i) => `<div class="row ${i.qty > 0 ? '' : 'zero'}">
-      ${thumb(i.photo, i.name)}
-      <button class="main" data-act="edit-inv" data-id="${i.id}"><div class="name">${esc(i.name)}</div>
-        <div class="meta">${i.loc ? `<span>${esc(i.loc)}</span>` : ''}${expiryTag(i.exp)}${i.qty > 0 ? '' : '<span class="tag danger">finito</span>'}${i.unit ? `<span>${esc(i.unit)}</span>` : ''}</div></button>
-      <div class="stepper"><button data-act="inv-dec" data-id="${i.id}" aria-label="Meno">−</button><span class="q">${fmtQty(i.qty || 0)}</span><button data-act="inv-inc" data-id="${i.id}" aria-label="Più">+</button></div>
-      <button class="cart-btn" data-act="inv-to-list" data-id="${i.id}" aria-label="Metti in lista">🛒</button>
+  const row = (i) => `<div class="item ${i.qty > 0 ? '' : 'zero'}" style="cursor:default">
+      <button class="thumb-btn" data-act="edit-inv" data-id="${i.id}" aria-label="Dettagli di ${esc(i.name)}" style="${repStyle(catOf(h, i))}">${thumb(i.photo, i.name)}</button>
+      <button class="main" data-act="edit-inv" data-id="${i.id}" style="text-align:left"><span class="iname" style="display:block">${esc(i.name)}</span>
+        <span class="imeta">${i.loc ? `<span>${esc(i.loc)}</span>` : ''}${expiryTag(i.exp)}${i.qty > 0 ? '' : '<span class="tag danger">finito</span>'}</span></button>
+      <span class="stepper"><button data-act="inv-dec" data-id="${i.id}" aria-label="Meno">−</button><span class="q ${ui.anim === i.id ? 'bump' : ''}">${fmtQty(i.qty || 0)}</span><button data-act="inv-inc" data-id="${i.id}" aria-label="Più">+</button></span>
+      <button class="icon-btn" data-act="inv-to-list" data-id="${i.id}" aria-label="Metti ${esc(i.name)} in lista">${icon('cart', 20)}</button>
     </div>`;
   return `
-    <div class="add-row"><input id="inv-search" class="search" placeholder="🔍 Cerca in casa…" value="${esc(ui.q)}" data-input="q" autocomplete="off"><button class="btn primary" data-act="new-inv" aria-label="Aggiungi">＋</button></div>
+    <div class="add-row"><input id="inv-search" placeholder="Cerca in casa…" value="${esc(ui.q)}" data-input="q" autocomplete="off" aria-label="Cerca in casa"><button class="btn dark" data-act="new-inv" aria-label="Aggiungi in casa">${icon('plus', 24, 3)}</button></div>
     <div class="chips">${locs.map((l) => `<button class="chip ${ui.loc === l ? 'on' : ''}" data-act="loc" data-loc="${esc(l)}">${esc(l)}</button>`).join('')}</div>
-    ${!list.length ? `<div class="empty"><div class="big">🏠</div>${all.length ? 'Niente qui.' : 'L’inventario è vuoto. Aggiungi quello che hai in casa, oppure sposta qui la spesa appena fatta dalla lista.'}</div>` : ''}
-    ${out.length ? `<div class="section-title"><span>Finiti (${out.length})</span><button class="btn small soft" data-act="out-to-list">🛒 Tutti in lista</button></div><div class="rows">${out.map(row).join('')}</div>` : ''}
+    ${!list.length ? `<div class="empty"><div class="big">${icon('home', 34)}</div>${all.length ? 'Niente qui.' : 'L’inventario è vuoto. Aggiungi quello che hai in casa, oppure sposta qui la spesa appena fatta dalla lista.'}</div>` : ''}
+    ${out.length ? `<div class="section-title"><span>Finiti (${out.length})</span><button class="btn small soft" data-act="out-to-list">${icon('cart', 16)} Tutti in lista</button></div><div class="rows">${out.map(row).join('')}</div>` : ''}
     ${ok.length ? `${out.length ? '<div class="section-title"><span>In casa</span></div>' : ''}<div class="rows">${ok.map(row).join('')}</div>` : ''}`;
 }
 
@@ -414,12 +500,31 @@ function viewProd(h) {
   const q = norm(ui.pq);
   const list = live(h, 'products').filter((p) => !q || norm(p.name).includes(q) || norm(p.cat).includes(q)).sort(byName);
   return `
-    <div class="add-row"><input id="prod-search" placeholder="🔍 Cerca prodotti…" value="${esc(ui.pq)}" data-input="pq" autocomplete="off"><button class="btn primary" data-act="new-prod" aria-label="Nuovo prodotto">＋</button></div>
-    ${list.length ? `<div class="grid">${list.map((p) => `<button class="pcard" data-act="edit-prod" data-id="${p.id}">
-        ${p.photo ? `<img class="img" data-photo="${esc(p.photo)}" alt="">` : `<div class="img">${esc(p.name.charAt(0).toUpperCase())}</div>`}
-        <div class="n">${esc(p.name)}</div><div class="c">${esc(p.cat || '')}</div></button>`).join('')}</div>`
-      : `<div class="empty"><div class="big">📸</div>${live(h, 'products').length ? 'Nessun risultato.' : 'Fotografa i prodotti che compri di solito (la marca giusta, il formato giusto) così chiunque faccia la spesa sa cosa prendere.'}</div>`}`;
+    <div class="add-row"><input id="prod-search" placeholder="Cerca prodotti…" value="${esc(ui.pq)}" data-input="pq" autocomplete="off" aria-label="Cerca prodotti"><button class="btn dark" data-act="new-prod" aria-label="Nuovo prodotto">${icon('plus', 24, 3)}</button></div>
+    ${list.length ? `<div class="grid">${list.map((p) => `<button class="pcard" data-act="edit-prod" data-id="${p.id}" style="${repStyle(catOf(h, p))}">
+        ${p.photo ? `<img class="img" data-photo="${esc(p.photo)}" alt="">` : `<span class="img">${esc(p.name.charAt(0).toUpperCase())}</span>`}
+        <div class="n">${esc(p.name)}</div><div class="c">${esc(catOf(h, p))}</div></button>`).join('')}</div>`
+      : `<div class="empty"><div class="big">${icon('camera', 34)}</div>${live(h, 'products').length ? 'Nessun risultato.' : 'Fotografa i prodotti che compri di solito (la marca giusta, il formato giusto) così chiunque faccia la spesa sa cosa prendere.'}</div>`}`;
 }
+
+function confetti() {
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const cols = ['#FFD23F', houseColor(house()), '#FF7A59', '#4DA3FF', '#B07CFF', '#2E8B57'];
+  for (let k = 0; k < 40; k++) {
+    const i = document.createElement('i');
+    i.style.left = Math.random() * 100 + 'vw';
+    i.style.background = cols[k % cols.length];
+    i.style.setProperty('--x', (Math.random() * 160 - 80) + 'px');
+    i.style.setProperty('--r', (Math.random() * 900 - 450) + 'deg');
+    i.style.setProperty('--t', (1.2 + Math.random() * 1.2) + 's');
+    i.style.animationDelay = Math.random() * .25 + 's';
+    box.appendChild(i);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2800);
+}
+
 
 // ---------------------------------------------------------------- modali e toast
 function modal(html, onMount) {
@@ -471,7 +576,9 @@ function editForm(kind, obj, tpl) {
       <div class="field"><label>Dove</label><input id="f-loc" list="locs" value="${esc(o.loc || '')}" placeholder="Frigo, Dispensa…"><datalist id="locs">${locs.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></div>
       <div class="field"><label>Scadenza</label><input id="f-exp" type="date" value="${esc(o.exp || '')}"></div>
     </div>` : ''}
-    ${kind === 'prod' ? `<div class="field"><label>Categoria / reparto</label><input id="f-cat" value="${esc(o.cat || '')}" placeholder="es. Latticini"></div>` : ''}
+    ${kind !== 'inv' ? `<div class="field"><label>Reparto</label><select id="f-cat">
+      <option value="">Automatico${o.name ? ` (${esc(guessRep(o.name))})` : ''}</option>
+      ${[...REPARTI.map((r) => r.name), ...(o.cat && !repByName(o.cat) ? [o.cat] : [])].map((c) => `<option ${o.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` : ''}
     <div class="field"><label>Note</label><input id="f-note" value="${esc(o.note || '')}" placeholder="${kind === 'prod' ? 'es. quello con il tappo blu' : 'es. senza lattosio'}"></div>
     <label class="check-line" id="save-prod-line" hidden><input type="checkbox" id="f-saveprod" checked> Salva anche tra i Prodotti (con la foto)</label>
     <div class="actions">
@@ -482,8 +589,8 @@ function editForm(kind, obj, tpl) {
   (m) => {
     const drawPhoto = async () => {
       const box = $('#pbox', m);
-      box.innerHTML = (o.photo ? `<img data-photo="${esc(o.photo)}" alt="">` : `<div class="ph">📷 Nessuna foto</div>`)
-        + `<div class="photo-actions"><button class="btn small" id="p-cam">📷 Scatta</button><button class="btn small" id="p-gal">🖼️ Galleria</button>${o.photo ? '<button class="btn small" id="p-rm">Rimuovi</button>' : ''}</div>`;
+      box.innerHTML = (o.photo ? `<img data-photo="${esc(o.photo)}" alt="">` : `<div class="ph">${icon('camera', 34, 1.8)}Nessuna foto</div>`)
+        + `<div class="photo-actions"><button class="btn small" id="p-cam">${icon('camera', 18)} Scatta</button><button class="btn small" id="p-gal">Galleria</button>${o.photo ? '<button class="btn small" id="p-rm">Rimuovi</button>' : ''}</div>`;
       $('#p-cam', m).onclick = () => $('#cam', m).click();
       $('#p-gal', m).onclick = () => $('#gal', m).click();
       if (o.photo) $('#p-rm', m).onclick = () => { o.photo = null; drawPhoto(); };
@@ -509,7 +616,7 @@ function editForm(kind, obj, tpl) {
       if ($('#f-unit', m)) o.unit = $('#f-unit', m).value.trim();
       if ($('#f-loc', m)) o.loc = $('#f-loc', m).value.trim();
       if ($('#f-exp', m)) o.exp = $('#f-exp', m).value;
-      if ($('#f-cat', m)) o.cat = $('#f-cat', m).value.trim();
+      if ($('#f-cat', m)) o.cat = $('#f-cat', m).value;
       o.note = $('#f-note', m).value.trim();
       return true;
     };
@@ -605,10 +712,12 @@ function newHouseForm() {
     <h2><span>Nuova casa</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
     <div class="field"><label>Nome</label><input id="h-name" placeholder="es. Casa Milano, Casa al mare" autocomplete="off"></div>
     <div class="field"><label>Icona</label><div class="chips">${HOUSE_EMOJI.map((e, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div></div>
+    <div class="field"><label>Colore</label><div class="chips">${HOUSE_COLORS.map(([n, c], i) => `<button class="chip color ${i === 0 ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${n}"></button>`).join('')}</div></div>
     ${hasCfg ? `<label class="check-line"><input type="checkbox" id="h-sync" checked> Sincronizza su GitHub (${esc(S.settings.repo)}) per poterla condividere</label>`
       : `<div class="note">Per ora la casa resterà solo su questo dispositivo. Per condividerla, configura GitHub in ⚙️ Impostazioni (puoi farlo anche dopo).</div>`}
     <div class="actions"><button class="btn primary grow" id="h-create">Crea casa</button></div>`, (m) => {
-    let emoji = HOUSE_EMOJI[0];
+    let emoji = HOUSE_EMOJI[0], color = HOUSE_COLORS[0][1];
+    $$('[data-color]', m).forEach((b) => (b.onclick = () => { color = b.dataset.color; $$('[data-color]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
     $$('[data-emoji]', m).forEach((b) => (b.onclick = () => { emoji = b.dataset.emoji; $$('[data-emoji]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
     setTimeout(() => $('#h-name', m).focus(), 50);
     $('#h-create', m).onclick = () => {
@@ -616,7 +725,7 @@ function newHouseForm() {
       if (!name) { toast('Dai un nome alla casa'); return; }
       const sync = hasCfg && $('#h-sync', m).checked ? { ...S.settings } : null;
       const h = newHouse(name, sync);
-      h.emoji = emoji; save();
+      h.emoji = emoji; h.color = color; save();
       closeModal();
       openHouse(h.id);
     };
@@ -629,17 +738,19 @@ function houseSettings() {
     <h2><span>Impostazioni casa</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
     <div class="field"><label>Nome</label><input id="hs-name" value="${esc(h.name)}"></div>
     <div class="field"><label>Icona</label><div class="chips">${HOUSE_EMOJI.map((e) => `<button class="chip ${h.emoji === e ? 'on' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div></div>
+    <div class="field"><label>Colore</label><div class="chips">${HOUSE_COLORS.map(([n, c]) => `<button class="chip color ${houseColor(h) === c ? 'on' : ''}" style="--c:${c}" data-color="${c}" aria-label="${n}"></button>`).join('')}</div></div>
     <h2 style="margin-top:20px"><span>Sincronizzazione GitHub</span></h2>
     ${syncFields(h.sync || (S.settings.repo ? S.settings : null))}
     <div class="actions"><button class="btn primary grow" id="hs-save">Salva</button></div>
     <div class="actions"><button class="btn danger grow" id="hs-remove">Rimuovi da questo dispositivo</button></div>
     <p class="muted small">Rimuovere la casa la toglie solo da qui: se è sincronizzata, resta su GitHub per gli altri.</p>`, (m) => {
     wireTest(m);
-    let emoji = h.emoji;
+    let emoji = h.emoji, color = houseColor(h);
+    $$('[data-color]', m).forEach((b) => (b.onclick = () => { color = b.dataset.color; $$('[data-color]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
     $$('[data-emoji]', m).forEach((b) => (b.onclick = () => { emoji = b.dataset.emoji; $$('[data-emoji]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#hs-save', m).onclick = () => {
       const name = $('#hs-name', m).value.trim();
-      if (name && (name !== h.name || emoji !== h.emoji)) { h.name = name; h.emoji = emoji; h.nameAt = now(); }
+      if (name && (name !== h.name || emoji !== h.emoji || color !== houseColor(h))) { h.name = name; h.emoji = emoji; h.color = color; h.nameAt = now(); }
       const cfg = readSync(m);
       const wasLocal = !h.sync;
       h.sync = cfg;
@@ -783,7 +894,9 @@ function addFromText(h, raw) {
   if (ex) { ex.qty = (ex.qty || 1) + qty; put(h, 'items', ex); toast(`${ex.name}: ${fmtQty(ex.qty)}`); return; }
   const prod = live(h, 'products').find((p) => norm(p.name) === norm(text));
   const inv = live(h, 'inventory').find((p) => norm(p.name) === norm(text));
-  put(h, 'items', { id: uid(), listId: l.id, name: prod?.name || inv?.name || text, qty, unit: unit || inv?.unit || '', photo: prod?.photo || inv?.photo || null, productId: prod?.id || null, done: false, created: now() });
+  const nid = uid();
+  ui.fresh = nid;
+  put(h, 'items', { id: nid, listId: l.id, name: prod?.name || inv?.name || text, qty, unit: unit || inv?.unit || '', photo: prod?.photo || inv?.photo || null, productId: prod?.id || null, done: false, created: now() });
 }
 
 function moveDoneToInventory(h) {
@@ -836,7 +949,14 @@ document.addEventListener('click', (e) => {
       }
       return;
     }
-    case 'toggle': { const i = h.items[id]; i.done = !i.done; return put(h, 'items', i); }
+    case 'toggle': {
+      const i = h.items[id];
+      i.done = !i.done; ui.anim = id;
+      put(h, 'items', i);
+      const its = live(h, 'items').filter((x) => x.listId === i.listId);
+      if (i.done && its.length > 1 && its.every((x) => x.done)) { confetti(); toast('Hai preso tutto! 🎉'); }
+      return;
+    }
     case 'edit-item': return editForm('item', h.items[id]);
     case 'clear-done': {
       const l = currentList(h);
@@ -853,8 +973,9 @@ document.addEventListener('click', (e) => {
     case 'inv-inc': case 'inv-dec': {
       const i = h.inventory[id];
       i.qty = Math.max(0, (i.qty || 0) + (b.dataset.act === 'inv-inc' ? 1 : -1));
+      ui.anim = id;
       put(h, 'inventory', i);
-      if (i.qty === 0) toast(`“${i.name}” è finito`, '🛒 In lista', () => addToList(h, i));
+      if (i.qty === 0) toast(`“${i.name}” è finito`, 'Metti in lista', () => addToList(h, i));
       return;
     }
     case 'inv-to-list': return addToList(h, h.inventory[id]);
@@ -873,6 +994,10 @@ document.addEventListener('click', (e) => {
     case 'new-prod': return editForm('prod', null);
     case 'edit-prod': return editForm('prod', h.products[id]);
   }
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
 });
 
 document.addEventListener('submit', (e) => {

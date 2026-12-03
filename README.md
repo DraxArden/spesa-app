@@ -2,8 +2,9 @@
 
 Web app per gestire la spesa di casa, da installare sul telefono come un'app normale.
 
-- **Case**: crei più "CASE" (es. *Casa Milano*, *Casa al mare*), ognuna con nome e icona.
-- **Liste della spesa**: più liste per casa, aggiunta veloce ("2 kg mele"), spunta, "Nel carrello".
+- **Case**: crei più "CASE" (es. *Casa Milano*, *Casa al mare*), ognuna con nome, icona e colore.
+- **Liste della spesa**: più liste per casa, aggiunta veloce ("2 kg mele"), voci divise per reparto
+  (riconosciuto in automatico, modificabile), barra di avanzamento e coriandoli quando hai preso tutto.
 - **Inventario**: cosa c'è in casa, dove (Frigo, Dispensa…), quantità con + e −, scadenze evidenziate.
   Quando un prodotto finisce lo metti in lista con un tocco; dopo la spesa sposti tutto il carrello in inventario.
 - **Prodotti con foto**: fotografi i prodotti che comprate di solito, così chi va a fare la spesa prende quello giusto.
