@@ -11,7 +11,7 @@ Web app per gestire la spesa di casa, da installare sul telefono come un'app nor
 - **Condivisione con QR code**: chi crea la casa mostra un QR, l'altro lo inquadra dall'app (o con la fotocamera
   del telefono) ed entra nella casa. Da lì in poi tutti vedono le stesse liste, lo stesso inventario e le stesse foto.
 - **Il gattino di casa**: ogni tanto un gattino bianco con le macchie passa a trovarti: sbuca dal bordo,
-  si stiracchia, rincorre una mela o dà zampate alle icone. Toccalo per un miao. Si spegne da ⚙️.
+  si stiracchia, rincorre una mela o un gomitolo, dà zampate alle icone o si fa un pisolino. Toccalo per un miao. Si spegne da ⚙️.
 - Funziona anche **offline**: le modifiche si sincronizzano appena torna la rete.
 
 ## Come funziona la condivisione
@@ -89,5 +89,9 @@ e apri `http://localhost:8000`. La fotocamera funziona solo su `https` o `localh
 | `app.js` | tutta la logica: case, liste, inventario, foto, sincronizzazione GitHub, QR |
 | `style.css` | grafica (chiara e scura automatica) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | installazione come app e uso offline |
-| `cat.js` | il gattino e le sue scenette |
+| `cat.js`, `img/gattino.png` | il gattino in pixel art e le sue scenette |
 | `lib/qrcode.js`, `lib/jsQR.js` | creazione e lettura dei QR code (librerie open source MIT) |
+
+## Crediti
+Il gattino è disegnato nello stile del pacchetto **Retro Cats Free**; la posa che dorme e il gomitolo vengono da quel
+pacchetto (ricolorati). Verifica la licenza del pacchetto e, se la richiede, aggiungi qui il nome dell'autore.
