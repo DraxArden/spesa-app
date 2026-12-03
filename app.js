@@ -691,11 +691,16 @@ function globalSettings() {
     <div class="note info">Per condividere una casa, i dati vengono salvati in un tuo repository GitHub privato. Configuralo qui una volta: le nuove case lo useranno in automatico. Chi si unisce con il QR non deve configurare nulla.</div>
     ${syncFields(S.settings)}
     <div class="actions"><button class="btn primary grow" id="s-save">Salva</button></div>
+    <h2 style="margin-top:24px"><span>Il gattino</span></h2>
+    <label class="check-line"><input type="checkbox" id="s-cat" ${S.settings.cat === false ? '' : 'checked'}> Ogni tanto passa a trovarti</label>
+    <button class="btn small soft" id="s-callcat">Chiamalo adesso</button>
     <h2 style="margin-top:24px"><span>Backup</span></h2>
     <p class="muted small">Scarica una copia di liste, inventario e prodotti (senza foto e senza token).</p>
     <button class="btn small" id="s-export">⬇️ Esporta backup</button>`, (m) => {
     wireTest(m);
-    $('#s-save', m).onclick = () => { S.settings = readSync(m) || { repo: '', token: '', branch: 'main' }; save(); closeModal(); toast('Impostazioni salvate'); };
+    $('#s-cat', m).onchange = (e) => { S.settings.cat = e.target.checked; save(); };
+    $('#s-callcat', m).onclick = () => { closeModal(); setTimeout(() => window.kitty && window.kitty(), 300); };
+    $('#s-save', m).onclick = () => { const cat = S.settings.cat; S.settings = { ...(readSync(m) || { repo: '', token: '', branch: 'main' }), cat }; save(); closeModal(); toast('Impostazioni salvate'); };
     $('#s-export', m).onclick = () => {
       const data = Object.values(S.houses).map(serialize);
       const a = document.createElement('a');

@@ -1,6 +1,6 @@
 // Cache dell'app per l'uso offline. Le chiamate a GitHub non passano mai dalla cache.
-const CACHE = 'spesa-v2';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'lib/qrcode.js', 'lib/jsQR.js',
+const CACHE = 'spesa-v3';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cat.js', 'manifest.webmanifest', 'lib/qrcode.js', 'lib/jsQR.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', (e) => {
