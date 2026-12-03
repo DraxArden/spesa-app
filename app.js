@@ -1,0 +1,902 @@
+/* Spesa di Casa — PWA con sincronizzazione su un repository GitHub privato. */
+'use strict';
+
+// ---------------------------------------------------------------- utilità
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const now = () => Date.now();
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s || '').trim().toLowerCase();
+const fmtQty = (q) => (q == null || q === '' ? '' : String(+(+q).toFixed(2)).replace('.', ','));
+const parseNum = (v, d = 0) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : d; };
+
+const COLS = ['lists', 'items', 'inventory', 'products'];
+const LOCATIONS = ['Frigo', 'Freezer', 'Dispensa', 'Bagno', 'Pulizia', 'Altro'];
+const HOUSE_EMOJI = ['🏠', '🏡', '🏘️', '🏖️', '🏔️', '🏢'];
+
+// ---------------------------------------------------------------- stato locale
+const LS_KEY = 'spesa.v1';
+const fresh = () => ({ houses: {}, settings: { repo: '', token: '', branch: 'main' }, lastHouse: null });
+let S;
+try { S = JSON.parse(localStorage.getItem(LS_KEY)) || fresh(); } catch { S = fresh(); }
+S.settings ||= { repo: '', token: '', branch: 'main' };
+const save = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
+
+const ui = { view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '' };
+
+const live = (h, col) => Object.values(h[col] || {}).filter((o) => !o.del);
+const byName = (a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' });
+const house = () => S.houses[ui.houseId];
+
+function newHouse(name, sync) {
+  const t = now();
+  const h = { id: uid(), name, nameAt: t, emoji: HOUSE_EMOJI[Object.keys(S.houses).length % HOUSE_EMOJI.length], lists: {}, items: {}, inventory: {}, products: {}, sync: sync || null, status: sync ? 'syncing' : 'local', up: {} };
+  const l = { id: uid(), name: 'Spesa', at: t };
+  h.lists[l.id] = l;
+  S.houses[h.id] = h;
+  save();
+  return h;
+}
+
+// Ogni modifica passa da qui: timestamp per l'unione, salvataggio, sync, ridisegno.
+function put(h, col, obj) { obj.at = now(); h[col][obj.id] = obj; changed(h); return obj; }
+function del(h, col, id) { const o = h[col][id]; if (o) { o.del = true; o.at = now(); changed(h); } }
+function changed(h) { save(); scheduleSync(h.id); render(); }
+
+// ---------------------------------------------------------------- foto (IndexedDB)
+const idb = (() => {
+  let p;
+  const open = () => (p ||= new Promise((res, rej) => {
+    const r = indexedDB.open('spesa-foto', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const tx = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('photos', mode);
+      const req = fn(t.objectStore('photos'));
+      t.oncomplete = () => res(req && req.result);
+      t.onerror = () => rej(t.error);
+    });
+  };
+  return { get: (k) => tx('readonly', (s) => s.get(k)), put: (k, v) => tx('readwrite', (s) => s.put(v, k)) };
+})();
+
+const photoUrls = {};
+async function photoUrl(id) {
+  if (photoUrls[id]) return photoUrls[id];
+  const b = await idb.get(id);
+  if (!b) return null;
+  return (photoUrls[id] = URL.createObjectURL(b));
+}
+async function hydratePhotos(root = document) {
+  for (const el of $$('[data-photo]', root)) {
+    const u = await photoUrl(el.dataset.photo);
+    if (u && el.tagName === 'IMG') el.src = u;
+    else if (u) el.outerHTML = `<img class="${esc(el.className)}" src="${u}" alt="">`;
+  }
+}
+function loadImg(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file);
+    const i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = rej;
+    i.src = u;
+  });
+}
+async function savePhoto(file) {
+  const img = await loadImg(file);
+  const max = 1024, sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.75));
+  const id = uid();
+  await idb.put(id, blob);
+  return id;
+}
+const thumb = (photo, name, cls = 'thumb') => photo
+  ? `<img class="${cls}" data-photo="${esc(photo)}" alt="">`
+  : `<div class="${cls} ph">${esc((name || '?').trim().charAt(0).toUpperCase())}</div>`;
+
+// ---------------------------------------------------------------- base64
+function bytesToB64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function b64ToBytes(b64) {
+  const s = atob(b64.replace(/\s/g, ''));
+  const u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u;
+}
+const utf8ToB64 = (str) => bytesToB64(new TextEncoder().encode(str));
+const b64ToUtf8 = (b) => new TextDecoder().decode(b64ToBytes(b));
+const toB64url = (s) => utf8ToB64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64url = (s) => b64ToUtf8(s.replace(/-/g, '+').replace(/_/g, '/'));
+
+// ---------------------------------------------------------------- GitHub
+async function gh(sync, method, path, body) {
+  const base = `https://api.github.com/repos/${sync.repo}`;
+  const url = !path ? base : path.startsWith('/') ? base + path
+    : `${base}/contents/${path.split('/').map(encodeURIComponent).join('/')}` + (method === 'GET' ? `?ref=${encodeURIComponent(sync.branch || 'main')}` : '');
+  const r = await fetch(url, {
+    method, cache: 'no-store',
+    headers: { Authorization: `Bearer ${sync.token}`, Accept: 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (method === 'GET' && r.status === 404) return null;
+  if (!r.ok) {
+    let msg = '';
+    try { msg = (await r.json()).message; } catch { /* niente */ }
+    const e = new Error(`GitHub ${r.status}${msg ? ': ' + msg : ''}`);
+    e.status = r.status;
+    throw e;
+  }
+  return r.json();
+}
+async function ghGetFile(sync, path) {
+  const j = await gh(sync, 'GET', path);
+  if (!j) return null;
+  let content = j.content;
+  if (!content && j.sha) content = (await gh(sync, 'GET', `/git/blobs/${j.sha}`)).content; // file > 1 MB
+  return { sha: j.sha, content };
+}
+const ghPut = (sync, path, content, sha, message) =>
+  gh(sync, 'PUT', path, { message, content, branch: sync.branch || 'main', ...(sha ? { sha } : {}) });
+
+async function testConnection(sync) {
+  const r = await gh(sync, 'GET', '');
+  if (r === null) throw new Error('Repository non trovato o token senza accesso.');
+  return true;
+}
+
+// ---------------------------------------------------------------- sincronizzazione
+const canon = (v) => Array.isArray(v) ? `[${v.map(canon).join(',')}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',')}}`
+  : JSON.stringify(v);
+const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {} });
+
+function mergeInto(h, d) {
+  let diff = false;
+  if ((d.nameAt || 0) > (h.nameAt || 0)) { h.name = d.name; h.nameAt = d.nameAt; h.emoji = d.emoji || h.emoji; diff = true; }
+  for (const col of COLS) {
+    h[col] ||= {};
+    for (const [k, v] of Object.entries(d[col] || {})) {
+      const l = h[col][k];
+      if (!l || (v.at || 0) > (l.at || 0)) { h[col][k] = v; diff = true; }
+    }
+  }
+  return diff;
+}
+
+const timers = {}, running = {};
+function scheduleSync(id, delay = 1200) {
+  if (!S.houses[id]?.sync) return;
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => syncHouse(id), delay);
+}
+function setStatus(h, st) {
+  h.status = st;
+  const d = $(`[data-dot="${h.id}"]`);
+  if (d) d.className = `dot ${st}`;
+}
+
+async function syncHouse(id) {
+  const h = S.houses[id];
+  if (!h?.sync) return;
+  if (running[id]) { running[id].again = true; return; }
+  running[id] = { again: false };
+  if (!navigator.onLine) { setStatus(h, 'error'); h.err = 'Offline: sincronizzo appena torna la rete.'; delete running[id]; return; }
+  setStatus(h, 'syncing');
+  let diff = false;
+  try {
+    const path = `houses/${h.id}/data.json`;
+    for (let attempt = 0; ; attempt++) {
+      const f = await ghGetFile(h.sync, path);
+      const remote = f ? JSON.parse(b64ToUtf8(f.content)) : null;
+      if (remote && mergeInto(h, remote)) diff = true;
+      const body = canon(serialize(h));
+      if (remote && body === canon(serialize(remote))) break; // già allineati
+      try { await ghPut(h.sync, path, utf8ToB64(body), f?.sha, `Aggiorna ${h.name}`); break; }
+      catch (e) { if ((e.status === 409 || e.status === 422) && attempt < 4) continue; throw e; } // qualcun altro ha scritto nel frattempo
+    }
+    if (await syncPhotos(h)) diff = true;
+    h.lastSync = now(); h.err = null;
+    setStatus(h, 'ok');
+  } catch (e) {
+    h.err = e.message;
+    setStatus(h, 'error');
+  } finally {
+    save();
+    const again = running[id].again;
+    delete running[id];
+    if (diff && ui.houseId === id) render();
+    if (again) scheduleSync(id, 300);
+  }
+}
+
+async function syncPhotos(h) {
+  h.up ||= {};
+  const ids = new Set();
+  for (const col of ['items', 'inventory', 'products']) for (const o of live(h, col)) if (o.photo) ids.add(o.photo);
+  let got = false;
+  for (const pid of ids) {
+    const path = `houses/${h.id}/photos/${pid}.jpg`;
+    const blob = await idb.get(pid);
+    if (!blob) {
+      const f = await ghGetFile(h.sync, path);
+      if (f) { await idb.put(pid, new Blob([b64ToBytes(f.content)], { type: 'image/jpeg' })); h.up[pid] = 1; got = true; }
+    } else if (!h.up[pid]) {
+      try { await ghPut(h.sync, path, bytesToB64(new Uint8Array(await blob.arrayBuffer())), undefined, 'Foto'); }
+      catch (e) { if (e.status !== 422) throw e; } // 422 = esiste già
+      h.up[pid] = 1;
+    }
+  }
+  return got;
+}
+
+setInterval(() => {
+  if (document.visibilityState === 'visible' && ui.houseId && house()?.sync) syncHouse(ui.houseId);
+}, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.houseId) scheduleSync(ui.houseId, 100); });
+window.addEventListener('online', () => ui.houseId && scheduleSync(ui.houseId, 100));
+
+// ---------------------------------------------------------------- condivisione
+function shareLink(h) {
+  const payload = toB64url(JSON.stringify({ v: 1, i: h.id, n: h.name, r: h.sync.repo, t: h.sync.token, b: h.sync.branch || 'main' }));
+  return `${location.origin}${location.pathname}#join=${payload}`;
+}
+function parseJoin(text) {
+  const m = String(text || '').match(/join=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const d = JSON.parse(fromB64url(m[1]));
+    return d.i && d.r && d.t ? d : null;
+  } catch { return null; }
+}
+function askJoin(d) {
+  const existing = S.houses[d.i];
+  modal(`
+    <h2><span>Unisciti a una casa</span></h2>
+    <p>Vuoi aggiungere <b>${esc(d.n)}</b> a questo dispositivo?</p>
+    ${existing ? '<div class="note info">Questa casa è già sul dispositivo: aggiorno solo il collegamento.</div>' : ''}
+    <p class="muted small">Le liste, l'inventario e le foto verranno scaricati da GitHub (${esc(d.r)}).</p>
+    <div class="actions"><button class="btn grow" data-close>Annulla</button><button class="btn primary grow" id="do-join">Unisciti</button></div>`, (el) => {
+    $('#do-join', el).onclick = () => {
+      const sync = { repo: d.r, token: d.t, branch: d.b || 'main' };
+      if (existing) existing.sync = sync;
+      else S.houses[d.i] = { id: d.i, name: d.n, nameAt: 0, emoji: '🏠', lists: {}, items: {}, inventory: {}, products: {}, sync, status: 'syncing', up: {} };
+      if (!S.settings.repo) Object.assign(S.settings, sync);
+      save();
+      closeModal();
+      openHouse(d.i);
+      syncHouse(d.i);
+      toast(`Benvenuto in ${d.n}!`);
+    };
+  });
+}
+function checkJoinHash() {
+  const d = parseJoin(location.hash);
+  if (!d) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  askJoin(d);
+}
+
+// ---------------------------------------------------------------- navigazione e render
+function openHouse(id) {
+  ui.view = 'house'; ui.houseId = id; ui.listId = null;
+  S.lastHouse = id; save();
+  render();
+  scheduleSync(id, 50);
+}
+function goHome() { ui.view = 'home'; ui.houseId = null; S.lastHouse = null; save(); render(); }
+
+function render() {
+  const app = $('#app');
+  // conserva il testo che l'utente sta scrivendo
+  const a = document.activeElement;
+  const keep = a && a.id && app.contains(a) ? { id: a.id, v: a.value, s: a.selectionStart } : null;
+  if (ui.view === 'house' && !house()) ui.view = 'home';
+  app.innerHTML = ui.view === 'home' ? viewHome() : viewHouse();
+  if (keep) { const e = document.getElementById(keep.id); if (e) { e.value = keep.v; e.focus(); try { e.setSelectionRange(keep.s, keep.s); } catch { /* niente */ } } }
+  hydratePhotos(app);
+}
+
+function viewHome() {
+  const hs = Object.values(S.houses).sort(byName);
+  return `
+  <header class="bar"><h1>🛒 Spesa di Casa</h1><button class="icon-btn" data-act="settings" aria-label="Impostazioni">⚙️</button></header>
+  <main>
+    ${hs.length ? hs.map((h) => {
+      const toBuy = live(h, 'items').filter((i) => !i.done).length;
+      const inv = live(h, 'inventory').length;
+      return `<button class="house-card" data-act="open-house" data-id="${h.id}">
+        <div class="emoji">${esc(h.emoji || '🏠')}</div>
+        <div class="grow"><div class="t">${esc(h.name)}</div><div class="s">${toBuy} da comprare · ${inv} in casa</div></div>
+        <span class="dot ${h.sync ? h.status || 'ok' : 'local'}" data-dot="${h.id}"></span></button>`;
+    }).join('') : `<div class="empty"><div class="big">🏡</div>Nessuna casa ancora.<br>Creane una o unisciti a quella di qualcun altro con il QR code.</div>`}
+  </main>
+  <div class="bottom-actions">
+    <button class="btn grow" data-act="scan">📷 Unisciti con QR</button>
+    <button class="btn primary grow" data-act="new-house">＋ Nuova casa</button>
+  </div>`;
+}
+
+function viewHouse() {
+  const h = house();
+  const toBuy = live(h, 'items').filter((i) => !i.done).length;
+  const tabs = [['list', '📝', 'Lista', toBuy], ['inv', '🏠', 'Inventario'], ['prod', '📸', 'Prodotti']];
+  const body = ui.tab === 'list' ? viewList(h) : ui.tab === 'inv' ? viewInv(h) : viewProd(h);
+  return `
+  <header class="bar">
+    <button class="icon-btn" data-act="home" aria-label="Indietro">‹</button>
+    <h1>${esc(h.emoji || '🏠')} ${esc(h.name)}</h1>
+    <button class="icon-btn" data-act="sync-info" aria-label="Stato sincronizzazione"><span class="dot ${h.sync ? h.status || 'ok' : 'local'}" data-dot="${h.id}"></span></button>
+    <button class="icon-btn" data-act="share" aria-label="Condividi">🔗</button>
+    <button class="icon-btn" data-act="house-settings" aria-label="Impostazioni casa">⚙️</button>
+  </header>
+  <main>${body}</main>
+  <nav class="tabs">${tabs.map(([k, e, l, n]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}"><span class="e">${e}</span><span>${l}${n ? `<span class="badge">${n}</span>` : ''}</span></button>`).join('')}</nav>`;
+}
+
+function currentList(h) {
+  const lists = live(h, 'lists').sort((a, b) => (a.created || a.at) - (b.created || b.at));
+  return lists.find((l) => l.id === ui.listId) || lists[0] || null;
+}
+
+function viewList(h) {
+  const lists = live(h, 'lists').sort((a, b) => (a.created || a.at) - (b.created || b.at));
+  const cur = currentList(h);
+  const chips = `<div class="chips">${lists.map((l) => `<button class="chip ${cur && l.id === cur.id ? 'on' : ''}" data-act="pick-list" data-id="${l.id}">${esc(l.name)}</button>`).join('')}
+    <button class="chip" data-act="new-list">＋ Lista</button>${cur ? `<button class="chip" data-act="edit-list">✎</button>` : ''}</div>`;
+  if (!cur) return chips + `<div class="empty"><div class="big">📝</div>Nessuna lista. Creane una con “＋ Lista”.</div>`;
+  const items = live(h, 'items').filter((i) => i.listId === cur.id);
+  const todo = items.filter((i) => !i.done).sort(byName);
+  const done = items.filter((i) => i.done).sort(byName);
+  const names = [...new Set([...live(h, 'products'), ...live(h, 'inventory')].map((p) => p.name))];
+  const row = (i) => `<div class="row ${i.done ? 'done' : ''}">
+      <button class="check" data-act="toggle" data-id="${i.id}" aria-label="Preso">${i.done ? '✓' : ''}</button>
+      ${thumb(i.photo, i.name)}
+      <button class="main" data-act="edit-item" data-id="${i.id}"><div class="name">${esc(i.name)}</div>
+        <div class="meta">${i.qty && (i.qty != 1 || i.unit) ? `<span>${fmtQty(i.qty)} ${esc(i.unit || '')}</span>` : ''}${i.note ? `<span>${esc(i.note)}</span>` : ''}</div></button>
+    </div>`;
+  return chips + `
+    <form class="add-row" data-form="add-item">
+      <input id="add-item" list="names" placeholder="Aggiungi… (es. 2 latte)" autocomplete="off" enterkeyhint="done">
+      <datalist id="names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+      <button class="btn primary" type="submit" aria-label="Aggiungi">＋</button>
+    </form>
+    ${todo.length ? `<div class="rows">${todo.map(row).join('')}</div>` : `<div class="empty">${done.length ? '🎉 Hai preso tutto!' : 'La lista è vuota.'}</div>`}
+    ${done.length ? `<div class="section-title"><span>Nel carrello (${done.length})</span>
+      <span style="display:flex;gap:6px"><button class="btn small soft" data-act="to-inventory">➜ In inventario</button><button class="btn small" data-act="clear-done">Rimuovi</button></span></div>
+      <div class="rows">${done.map(row).join('')}</div>` : ''}`;
+}
+
+function expiryTag(d) {
+  if (!d) return '';
+  const days = Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5);
+  const txt = new Date(d + 'T00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  if (days < 0) return `<span class="tag danger">scaduto ${txt}</span>`;
+  if (days <= 3) return `<span class="tag warn">scade ${days === 0 ? 'oggi' : days === 1 ? 'domani' : txt}</span>`;
+  return `<span class="tag">scade ${txt}</span>`;
+}
+
+function viewInv(h) {
+  const all = live(h, 'inventory');
+  const locs = ['Tutti', ...new Set([...LOCATIONS.filter((l) => all.some((i) => i.loc === l)), ...all.map((i) => i.loc).filter(Boolean)])];
+  if (!locs.includes(ui.loc)) ui.loc = 'Tutti';
+  const q = norm(ui.q);
+  const list = all.filter((i) => (ui.loc === 'Tutti' || i.loc === ui.loc) && (!q || norm(i.name).includes(q))).sort(byName);
+  const out = list.filter((i) => !(i.qty > 0));
+  const ok = list.filter((i) => i.qty > 0);
+  const row = (i) => `<div class="row ${i.qty > 0 ? '' : 'zero'}">
+      ${thumb(i.photo, i.name)}
+      <button class="main" data-act="edit-inv" data-id="${i.id}"><div class="name">${esc(i.name)}</div>
+        <div class="meta">${i.loc ? `<span>${esc(i.loc)}</span>` : ''}${expiryTag(i.exp)}${i.qty > 0 ? '' : '<span class="tag danger">finito</span>'}${i.unit ? `<span>${esc(i.unit)}</span>` : ''}</div></button>
+      <div class="stepper"><button data-act="inv-dec" data-id="${i.id}" aria-label="Meno">−</button><span class="q">${fmtQty(i.qty || 0)}</span><button data-act="inv-inc" data-id="${i.id}" aria-label="Più">+</button></div>
+      <button class="cart-btn" data-act="inv-to-list" data-id="${i.id}" aria-label="Metti in lista">🛒</button>
+    </div>`;
+  return `
+    <div class="add-row"><input id="inv-search" class="search" placeholder="🔍 Cerca in casa…" value="${esc(ui.q)}" data-input="q" autocomplete="off"><button class="btn primary" data-act="new-inv" aria-label="Aggiungi">＋</button></div>
+    <div class="chips">${locs.map((l) => `<button class="chip ${ui.loc === l ? 'on' : ''}" data-act="loc" data-loc="${esc(l)}">${esc(l)}</button>`).join('')}</div>
+    ${!list.length ? `<div class="empty"><div class="big">🏠</div>${all.length ? 'Niente qui.' : 'L’inventario è vuoto. Aggiungi quello che hai in casa, oppure sposta qui la spesa appena fatta dalla lista.'}</div>` : ''}
+    ${out.length ? `<div class="section-title"><span>Finiti (${out.length})</span><button class="btn small soft" data-act="out-to-list">🛒 Tutti in lista</button></div><div class="rows">${out.map(row).join('')}</div>` : ''}
+    ${ok.length ? `${out.length ? '<div class="section-title"><span>In casa</span></div>' : ''}<div class="rows">${ok.map(row).join('')}</div>` : ''}`;
+}
+
+function viewProd(h) {
+  const q = norm(ui.pq);
+  const list = live(h, 'products').filter((p) => !q || norm(p.name).includes(q) || norm(p.cat).includes(q)).sort(byName);
+  return `
+    <div class="add-row"><input id="prod-search" placeholder="🔍 Cerca prodotti…" value="${esc(ui.pq)}" data-input="pq" autocomplete="off"><button class="btn primary" data-act="new-prod" aria-label="Nuovo prodotto">＋</button></div>
+    ${list.length ? `<div class="grid">${list.map((p) => `<button class="pcard" data-act="edit-prod" data-id="${p.id}">
+        ${p.photo ? `<img class="img" data-photo="${esc(p.photo)}" alt="">` : `<div class="img">${esc(p.name.charAt(0).toUpperCase())}</div>`}
+        <div class="n">${esc(p.name)}</div><div class="c">${esc(p.cat || '')}</div></button>`).join('')}</div>`
+      : `<div class="empty"><div class="big">📸</div>${live(h, 'products').length ? 'Nessun risultato.' : 'Fotografa i prodotti che compri di solito (la marca giusta, il formato giusto) così chiunque faccia la spesa sa cosa prendere.'}</div>`}`;
+}
+
+// ---------------------------------------------------------------- modali e toast
+function modal(html, onMount) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="sheet" role="dialog">${html}</div>`;
+  m.hidden = false;
+  m.onclick = (e) => { if (e.target === m || e.target.closest('[data-close]')) closeModal(); };
+  onMount && onMount(m);
+  hydratePhotos(m);
+}
+let onCloseModal = null;
+function closeModal() {
+  const m = $('#modal');
+  m.hidden = true; m.innerHTML = '';
+  if (onCloseModal) { const f = onCloseModal; onCloseModal = null; f(); }
+}
+let toastT;
+function toast(msg, action, fn) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action)}</button>` : ''}`;
+  t.hidden = false;
+  if (action) t.querySelector('button').onclick = () => { t.hidden = true; fn(); };
+  clearTimeout(toastT);
+  toastT = setTimeout(() => (t.hidden = true), action ? 5000 : 2500);
+}
+
+// Form unico per voce di lista, articolo di inventario e prodotto
+function editForm(kind, obj, tpl) {
+  const h = house();
+  const isNew = !obj;
+  const o = obj ? { ...obj } : { id: uid(), name: '', qty: 1, unit: '', created: now(), ...(tpl || {}) };
+  if (isNew && kind === 'inv') o.loc = ui.loc !== 'Tutti' ? ui.loc : '';
+  const title = { item: isNew ? 'Nuova voce' : 'Voce della lista', inv: isNew ? 'Aggiungi in casa' : 'In casa', prod: isNew ? 'Nuovo prodotto' : 'Prodotto' }[kind];
+  const col = { item: 'items', inv: 'inventory', prod: 'products' }[kind];
+  const locs = [...new Set([...LOCATIONS, ...live(h, 'inventory').map((i) => i.loc).filter(Boolean)])];
+  const hasProduct = (n) => live(h, 'products').some((p) => norm(p.name) === norm(n));
+
+  modal(`
+    <h2><span>${title}</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="photo-box" id="pbox"></div>
+    <input type="file" accept="image/*" capture="environment" id="cam" hidden>
+    <input type="file" accept="image/*" id="gal" hidden>
+    <div class="field"><label>Nome</label><input id="f-name" value="${esc(o.name)}" placeholder="es. Latte parzialmente scremato" autocomplete="off"></div>
+    ${kind !== 'prod' ? `<div class="two">
+      <div class="field"><label>Quantità</label><input id="f-qty" inputmode="decimal" value="${esc(fmtQty(o.qty))}"></div>
+      <div class="field"><label>Unità</label><input id="f-unit" list="units" value="${esc(o.unit || '')}" placeholder="pz, kg, l…"><datalist id="units">${['pz', 'conf', 'kg', 'g', 'l', 'ml', 'bottiglie', 'scatole'].map((u) => `<option value="${u}">`).join('')}</datalist></div>
+    </div>` : ''}
+    ${kind === 'inv' ? `<div class="two">
+      <div class="field"><label>Dove</label><input id="f-loc" list="locs" value="${esc(o.loc || '')}" placeholder="Frigo, Dispensa…"><datalist id="locs">${locs.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></div>
+      <div class="field"><label>Scadenza</label><input id="f-exp" type="date" value="${esc(o.exp || '')}"></div>
+    </div>` : ''}
+    ${kind === 'prod' ? `<div class="field"><label>Categoria / reparto</label><input id="f-cat" value="${esc(o.cat || '')}" placeholder="es. Latticini"></div>` : ''}
+    <div class="field"><label>Note</label><input id="f-note" value="${esc(o.note || '')}" placeholder="${kind === 'prod' ? 'es. quello con il tappo blu' : 'es. senza lattosio'}"></div>
+    <label class="check-line" id="save-prod-line" hidden><input type="checkbox" id="f-saveprod" checked> Salva anche tra i Prodotti (con la foto)</label>
+    <div class="actions">
+      ${!isNew ? `<button class="btn danger" id="f-del">Elimina</button>` : ''}
+      <button class="btn primary grow" id="f-save">${isNew ? 'Aggiungi' : 'Salva'}</button>
+    </div>
+    ${kind === 'prod' && !isNew ? `<div class="actions"><button class="btn soft grow" id="f-tolist">🛒 In lista</button><button class="btn soft grow" id="f-toinv">🏠 In inventario</button></div>` : ''}`,
+  (m) => {
+    const drawPhoto = async () => {
+      const box = $('#pbox', m);
+      box.innerHTML = (o.photo ? `<img data-photo="${esc(o.photo)}" alt="">` : `<div class="ph">📷 Nessuna foto</div>`)
+        + `<div class="photo-actions"><button class="btn small" id="p-cam">📷 Scatta</button><button class="btn small" id="p-gal">🖼️ Galleria</button>${o.photo ? '<button class="btn small" id="p-rm">Rimuovi</button>' : ''}</div>`;
+      $('#p-cam', m).onclick = () => $('#cam', m).click();
+      $('#p-gal', m).onclick = () => $('#gal', m).click();
+      if (o.photo) $('#p-rm', m).onclick = () => { o.photo = null; drawPhoto(); };
+      await hydratePhotos(box);
+      $('#save-prod-line', m).hidden = !(kind !== 'prod' && o.photo && !o.productId && !hasProduct($('#f-name', m).value || o.name));
+    };
+    const onFile = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try { o.photo = await savePhoto(f); drawPhoto(); } catch { toast('Non riesco a leggere questa immagine'); }
+      e.target.value = '';
+    };
+    $('#cam', m).onchange = onFile;
+    $('#gal', m).onchange = onFile;
+    $('#f-name', m).oninput = () => drawPhoto();
+    drawPhoto();
+    if (isNew) setTimeout(() => $('#f-name', m).focus(), 50);
+
+    const collect = () => {
+      o.name = $('#f-name', m).value.trim();
+      if (!o.name) { toast('Scrivi un nome'); return false; }
+      if ($('#f-qty', m)) o.qty = parseNum($('#f-qty', m).value, kind === 'inv' ? 0 : 1);
+      if ($('#f-unit', m)) o.unit = $('#f-unit', m).value.trim();
+      if ($('#f-loc', m)) o.loc = $('#f-loc', m).value.trim();
+      if ($('#f-exp', m)) o.exp = $('#f-exp', m).value;
+      if ($('#f-cat', m)) o.cat = $('#f-cat', m).value.trim();
+      o.note = $('#f-note', m).value.trim();
+      return true;
+    };
+    $('#f-save', m).onclick = () => {
+      if (!collect()) return;
+      if (kind === 'item' && isNew) { o.listId = currentList(h).id; o.done = false; }
+      if (kind === 'inv' && isNew) { // se c'è già in casa, somma la quantità
+        const ex = live(h, 'inventory').find((i) => norm(i.name) === norm(o.name));
+        if (ex) {
+          ex.qty = (ex.qty || 0) + (o.qty || 0);
+          if (!ex.photo && o.photo) ex.photo = o.photo;
+          if (o.exp) ex.exp = o.exp;
+          put(h, 'inventory', ex); closeModal(); toast(`${ex.name}: ora ${fmtQty(ex.qty)}`);
+          return;
+        }
+      }
+      if (kind !== 'prod' && o.photo && !o.productId && !hasProduct(o.name) && $('#f-saveprod', m).checked) {
+        const p = { id: uid(), name: o.name, photo: o.photo, cat: '', note: '', created: now(), at: now() };
+        h.products[p.id] = p;
+        o.productId = p.id;
+      }
+      put(h, col, o);
+      closeModal();
+    };
+    if (!isNew) $('#f-del', m).onclick = () => {
+      const prev = { ...obj };
+      del(h, col, o.id);
+      closeModal();
+      toast(`“${o.name}” eliminato`, 'Annulla', () => put(h, col, { ...prev, del: false }));
+    };
+    if (kind === 'prod' && !isNew) {
+      $('#f-tolist', m).onclick = () => { if (collect()) { put(h, col, o); closeModal(); addToList(h, o); } };
+      $('#f-toinv', m).onclick = () => { if (collect()) { put(h, col, o); closeModal(); editForm('inv', null, { name: o.name, qty: 1, photo: o.photo || null, productId: o.id }); } };
+    }
+  });
+}
+function addToList(h, src, qty) {
+  const l = currentList(h) || put(h, 'lists', { id: uid(), name: 'Spesa', created: now() });
+  const ex = live(h, 'items').find((i) => i.listId === l.id && !i.done && norm(i.name) === norm(src.name));
+  if (ex) { toast(`“${src.name}” è già in “${l.name}”`); return; }
+  const prod = h.products[src.id] || (src.productId && h.products[src.productId]) || live(h, 'products').find((p) => norm(p.name) === norm(src.name));
+  put(h, 'items', { id: uid(), listId: l.id, name: src.name, qty: qty || 1, unit: src.unit || '', photo: src.photo || prod?.photo || null, productId: prod?.id || null, done: false, created: now() });
+  toast(`🛒 “${src.name}” aggiunto a ${l.name}`);
+}
+
+// ---------------------------------------------------------------- impostazioni e GitHub
+function syncFields(cfg) {
+  return `
+    <div class="field"><label>Repository dei dati (privato)</label><input id="g-repo" value="${esc(cfg?.repo || '')}" placeholder="tuonome/spesa-dati" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><label>Token di accesso</label><input id="g-token" type="password" value="${esc(cfg?.token || '')}" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="hint">Token “fine-grained” limitato al solo repository dei dati, con permesso <b>Contents: Read and write</b>.</div></div>
+    <div class="field"><label>Branch</label><input id="g-branch" value="${esc(cfg?.branch || 'main')}" autocapitalize="off"></div>
+    <button class="btn small" id="g-test">🔌 Prova connessione</button> <span id="g-res" class="small"></span>`;
+}
+const readSync = (m) => {
+  const repo = $('#g-repo', m).value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+  const token = $('#g-token', m).value.trim();
+  return repo && token ? { repo, token, branch: $('#g-branch', m).value.trim() || 'main' } : null;
+};
+function wireTest(m) {
+  $('#g-test', m).onclick = async () => {
+    const cfg = readSync(m), res = $('#g-res', m);
+    if (!cfg) { res.textContent = 'Compila repository e token.'; return; }
+    res.textContent = 'Provo…';
+    try { await testConnection(cfg); res.textContent = '✅ Funziona!'; } catch (e) { res.textContent = '❌ ' + e.message; }
+  };
+}
+
+function globalSettings() {
+  modal(`
+    <h2><span>Impostazioni</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="note info">Per condividere una casa, i dati vengono salvati in un tuo repository GitHub privato. Configuralo qui una volta: le nuove case lo useranno in automatico. Chi si unisce con il QR non deve configurare nulla.</div>
+    ${syncFields(S.settings)}
+    <div class="actions"><button class="btn primary grow" id="s-save">Salva</button></div>
+    <h2 style="margin-top:24px"><span>Backup</span></h2>
+    <p class="muted small">Scarica una copia di liste, inventario e prodotti (senza foto e senza token).</p>
+    <button class="btn small" id="s-export">⬇️ Esporta backup</button>`, (m) => {
+    wireTest(m);
+    $('#s-save', m).onclick = () => { S.settings = readSync(m) || { repo: '', token: '', branch: 'main' }; save(); closeModal(); toast('Impostazioni salvate'); };
+    $('#s-export', m).onclick = () => {
+      const data = Object.values(S.houses).map(serialize);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = `spesa-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    };
+  });
+}
+
+function newHouseForm() {
+  const hasCfg = !!(S.settings.repo && S.settings.token);
+  modal(`
+    <h2><span>Nuova casa</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="field"><label>Nome</label><input id="h-name" placeholder="es. Casa Milano, Casa al mare" autocomplete="off"></div>
+    <div class="field"><label>Icona</label><div class="chips">${HOUSE_EMOJI.map((e, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div></div>
+    ${hasCfg ? `<label class="check-line"><input type="checkbox" id="h-sync" checked> Sincronizza su GitHub (${esc(S.settings.repo)}) per poterla condividere</label>`
+      : `<div class="note">Per ora la casa resterà solo su questo dispositivo. Per condividerla, configura GitHub in ⚙️ Impostazioni (puoi farlo anche dopo).</div>`}
+    <div class="actions"><button class="btn primary grow" id="h-create">Crea casa</button></div>`, (m) => {
+    let emoji = HOUSE_EMOJI[0];
+    $$('[data-emoji]', m).forEach((b) => (b.onclick = () => { emoji = b.dataset.emoji; $$('[data-emoji]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
+    setTimeout(() => $('#h-name', m).focus(), 50);
+    $('#h-create', m).onclick = () => {
+      const name = $('#h-name', m).value.trim();
+      if (!name) { toast('Dai un nome alla casa'); return; }
+      const sync = hasCfg && $('#h-sync', m).checked ? { ...S.settings } : null;
+      const h = newHouse(name, sync);
+      h.emoji = emoji; save();
+      closeModal();
+      openHouse(h.id);
+    };
+  });
+}
+
+function houseSettings() {
+  const h = house();
+  modal(`
+    <h2><span>Impostazioni casa</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="field"><label>Nome</label><input id="hs-name" value="${esc(h.name)}"></div>
+    <div class="field"><label>Icona</label><div class="chips">${HOUSE_EMOJI.map((e) => `<button class="chip ${h.emoji === e ? 'on' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div></div>
+    <h2 style="margin-top:20px"><span>Sincronizzazione GitHub</span></h2>
+    ${syncFields(h.sync || (S.settings.repo ? S.settings : null))}
+    <div class="actions"><button class="btn primary grow" id="hs-save">Salva</button></div>
+    <div class="actions"><button class="btn danger grow" id="hs-remove">Rimuovi da questo dispositivo</button></div>
+    <p class="muted small">Rimuovere la casa la toglie solo da qui: se è sincronizzata, resta su GitHub per gli altri.</p>`, (m) => {
+    wireTest(m);
+    let emoji = h.emoji;
+    $$('[data-emoji]', m).forEach((b) => (b.onclick = () => { emoji = b.dataset.emoji; $$('[data-emoji]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
+    $('#hs-save', m).onclick = () => {
+      const name = $('#hs-name', m).value.trim();
+      if (name && (name !== h.name || emoji !== h.emoji)) { h.name = name; h.emoji = emoji; h.nameAt = now(); }
+      const cfg = readSync(m);
+      const wasLocal = !h.sync;
+      h.sync = cfg;
+      h.status = cfg ? 'syncing' : 'local';
+      if (cfg && wasLocal) h.up = {};
+      if (cfg && !S.settings.repo) Object.assign(S.settings, cfg);
+      closeModal();
+      changed(h);
+      if (cfg) scheduleSync(h.id, 50);
+    };
+    $('#hs-remove', m).onclick = () => {
+      if (!confirm(`Rimuovere “${h.name}” da questo dispositivo?`)) return;
+      delete S.houses[h.id];
+      closeModal();
+      goHome();
+    };
+  });
+}
+
+function syncInfo() {
+  const h = house();
+  if (!h.sync) {
+    modal(`<h2><span>Solo su questo dispositivo</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+      <p>Questa casa non è sincronizzata. Collegala a GitHub per usarla su più telefoni e condividerla.</p>
+      <div class="actions"><button class="btn primary grow" id="go-set">Collega a GitHub</button></div>`, (m) => { $('#go-set', m).onclick = () => { closeModal(); houseSettings(); }; });
+    return;
+  }
+  const label = { ok: '✅ Sincronizzata', syncing: '🔄 Sincronizzazione…', error: '⚠️ Problema' }[h.status] || '';
+  modal(`<h2><span>${label}</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="kv"><span>Repository</span><span>${esc(h.sync.repo)}</span></div>
+    <div class="kv"><span>Ultima sincronizzazione</span><span>${h.lastSync ? new Date(h.lastSync).toLocaleString('it-IT') : 'mai'}</span></div>
+    ${h.err ? `<div class="note">${esc(h.err)}${/401|403/.test(h.err) ? '<br>Il token potrebbe essere scaduto o revocato: chiedi un nuovo QR a chi ha creato la casa.' : ''}</div>` : ''}
+    <div class="actions"><button class="btn primary grow" id="sync-now">Sincronizza ora</button></div>`, (m) => {
+    $('#sync-now', m).onclick = async () => { closeModal(); await syncHouse(h.id); toast(h.err ? '⚠️ ' + h.err : '✅ Sincronizzata'); };
+  });
+}
+
+function shareModal() {
+  const h = house();
+  if (!h.sync) {
+    modal(`<h2><span>Condividi “${esc(h.name)}”</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+      <p>Per condividere una casa serve prima collegarla a GitHub: è lì che i dispositivi si scambiano liste, inventario e foto.</p>
+      <div class="actions"><button class="btn primary grow" id="go-set">Collega a GitHub</button></div>`, (m) => { $('#go-set', m).onclick = () => { closeModal(); houseSettings(); }; });
+    return;
+  }
+  const link = shareLink(h);
+  const qr = qrcode(0, 'L');
+  qr.addData(link);
+  qr.make();
+  modal(`<h2><span>Condividi “${esc(h.name)}”</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <p class="center muted small">Sull'altro telefono apri l'app → <b>📷 Unisciti con QR</b>, oppure inquadra il codice con la fotocamera.</p>
+    <div class="qr-wrap">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+    <div class="actions"><button class="btn grow" id="copy">📋 Copia link</button>${navigator.share ? '<button class="btn grow" id="nshare">📤 Invia</button>' : ''}</div>
+    <div class="note">🔑 Il codice contiene la chiave di accesso al repository dei dati: mostralo solo a chi vuoi far entrare. Per togliere l'accesso a tutti, revoca il token su GitHub e creane uno nuovo.</div>`, (m) => {
+    $('#copy', m).onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copiato'); } catch { prompt('Copia questo link:', link); } };
+    if (navigator.share) $('#nshare', m).onclick = () => navigator.share({ title: `Unisciti a ${h.name}`, url: link }).catch(() => {});
+  });
+}
+
+// ---------------------------------------------------------------- scanner QR
+function scanModal() {
+  let stream = null, raf = 0, done = false;
+  const detector = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+  const finish = (text) => {
+    const d = parseJoin(text);
+    if (!d) { toast('Questo QR non è di una casa'); return false; }
+    done = true;
+    closeModal();
+    askJoin(d);
+    return true;
+  };
+  const decodeCanvas = (c) => {
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const img = ctx.getImageData(0, 0, c.width, c.height);
+    const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+    return r ? r.data : null;
+  };
+  onCloseModal = () => { done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach((t) => t.stop()); };
+  modal(`<h2><span>Unisciti con QR</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="video-wrap"><video id="v" playsinline muted></video><div class="frame"></div></div>
+    <p class="center muted small" id="scan-msg">Inquadra il QR code mostrato da chi ha creato la casa.</p>
+    <input type="file" accept="image/*" id="qr-file" hidden>
+    <div class="actions"><button class="btn grow" id="qr-pick">🖼️ Da una foto</button><button class="btn grow" id="qr-paste">🔗 Incolla link</button></div>`, async (m) => {
+    $('#qr-pick', m).onclick = () => $('#qr-file', m).click();
+    $('#qr-file', m).onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const img = await loadImg(f);
+      const c = document.createElement('canvas');
+      const sc = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      c.width = img.naturalWidth * sc; c.height = img.naturalHeight * sc;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const t = decodeCanvas(c);
+      if (!t) toast('Nessun QR trovato nella foto'); else finish(t);
+    };
+    $('#qr-paste', m).onclick = () => { const t = prompt('Incolla il link di invito:'); if (t) finish(t); };
+    const v = $('#v', m);
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (done) { stream.getTracks().forEach((t) => t.stop()); return; }
+      v.srcObject = stream;
+      await v.play();
+    } catch {
+      $('#scan-msg', m).textContent = 'Fotocamera non disponibile: usa “Da una foto” o “Incolla link”.';
+      return;
+    }
+    const c = document.createElement('canvas');
+    let busy = false;
+    const tick = async () => {
+      if (done) return;
+      if (!busy && v.readyState >= 2) {
+        busy = true;
+        try {
+          let text = null;
+          if (detector) { const r = await detector.detect(v); text = r[0]?.rawValue; }
+          else {
+            const s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+            c.width = v.videoWidth * s; c.height = v.videoHeight * s;
+            c.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, c.width, c.height);
+            text = decodeCanvas(c);
+          }
+          if (text && parseJoin(text)) { finish(text); return; }
+        } catch { /* riprova al prossimo frame */ }
+        busy = false;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+
+// ---------------------------------------------------------------- azioni
+function addFromText(h, raw) {
+  let text = raw.trim();
+  if (!text) return;
+  let qty = 1, unit = '';
+  const m = text.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|gr|l|lt|ml|pz|conf)?\.?\s+(.+)$/i);
+  if (m) { qty = parseNum(m[1], 1); unit = (m[2] || '').toLowerCase(); text = m[3]; }
+  const l = currentList(h);
+  const ex = live(h, 'items').find((i) => i.listId === l.id && !i.done && norm(i.name) === norm(text));
+  if (ex) { ex.qty = (ex.qty || 1) + qty; put(h, 'items', ex); toast(`${ex.name}: ${fmtQty(ex.qty)}`); return; }
+  const prod = live(h, 'products').find((p) => norm(p.name) === norm(text));
+  const inv = live(h, 'inventory').find((p) => norm(p.name) === norm(text));
+  put(h, 'items', { id: uid(), listId: l.id, name: prod?.name || inv?.name || text, qty, unit: unit || inv?.unit || '', photo: prod?.photo || inv?.photo || null, productId: prod?.id || null, done: false, created: now() });
+}
+
+function moveDoneToInventory(h) {
+  const l = currentList(h);
+  const done = live(h, 'items').filter((i) => i.listId === l.id && i.done);
+  const t = now();
+  for (const i of done) {
+    const ex = live(h, 'inventory').find((x) => norm(x.name) === norm(i.name));
+    if (ex) { ex.qty = (ex.qty || 0) + (i.qty || 1); ex.at = t; if (!ex.photo && i.photo) ex.photo = i.photo; }
+    else {
+      const id = uid();
+      h.inventory[id] = { id, name: i.name, qty: i.qty || 1, unit: i.unit || '', photo: i.photo || null, productId: i.productId || null, loc: '', created: t, at: t };
+    }
+    i.del = true; i.at = t;
+  }
+  changed(h);
+  toast(`🏠 ${done.length} prodotti spostati in inventario`);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const h = house();
+  const id = b.dataset.id;
+  switch (b.dataset.act) {
+    case 'home': return goHome();
+    case 'settings': return globalSettings();
+    case 'new-house': return newHouseForm();
+    case 'open-house': return openHouse(id);
+    case 'scan': return scanModal();
+    case 'share': return shareModal();
+    case 'house-settings': return houseSettings();
+    case 'sync-info': return syncInfo();
+    case 'tab': ui.tab = b.dataset.tab; window.scrollTo(0, 0); return render();
+    case 'pick-list': ui.listId = id; return render();
+    case 'new-list': {
+      const name = prompt('Nome della nuova lista:', '');
+      if (name && name.trim()) { const l = put(h, 'lists', { id: uid(), name: name.trim(), created: now() }); ui.listId = l.id; render(); }
+      return;
+    }
+    case 'edit-list': {
+      const l = currentList(h);
+      const name = prompt('Rinomina la lista (lascia vuoto per eliminarla):', l.name);
+      if (name === null) return;
+      if (name.trim()) { l.name = name.trim(); put(h, 'lists', l); }
+      else if (confirm(`Eliminare la lista “${l.name}” e le sue voci?`)) {
+        live(h, 'items').filter((i) => i.listId === l.id).forEach((i) => { i.del = true; i.at = now(); });
+        ui.listId = null;
+        del(h, 'lists', l.id);
+      }
+      return;
+    }
+    case 'toggle': { const i = h.items[id]; i.done = !i.done; return put(h, 'items', i); }
+    case 'edit-item': return editForm('item', h.items[id]);
+    case 'clear-done': {
+      const l = currentList(h);
+      const t = now();
+      const done = live(h, 'items').filter((i) => i.listId === l.id && i.done);
+      done.forEach((i) => { i.del = true; i.at = t; });
+      changed(h);
+      toast(`${done.length} voci rimosse`, 'Annulla', () => { const t2 = now(); done.forEach((i) => { i.del = false; i.at = t2; }); changed(h); });
+      return;
+    }
+    case 'to-inventory': return moveDoneToInventory(h);
+    case 'new-inv': return editForm('inv', null);
+    case 'edit-inv': return editForm('inv', h.inventory[id]);
+    case 'inv-inc': case 'inv-dec': {
+      const i = h.inventory[id];
+      i.qty = Math.max(0, (i.qty || 0) + (b.dataset.act === 'inv-inc' ? 1 : -1));
+      put(h, 'inventory', i);
+      if (i.qty === 0) toast(`“${i.name}” è finito`, '🛒 In lista', () => addToList(h, i));
+      return;
+    }
+    case 'inv-to-list': return addToList(h, h.inventory[id]);
+    case 'out-to-list': {
+      const out = live(h, 'inventory').filter((i) => !(i.qty > 0) && (ui.loc === 'Tutti' || i.loc === ui.loc));
+      const l = currentList(h);
+      let n = 0;
+      for (const i of out) {
+        if (live(h, 'items').some((x) => x.listId === l?.id && !x.done && norm(x.name) === norm(i.name))) continue;
+        addToList(h, i); n++;
+      }
+      toast(n ? `🛒 ${n} prodotti aggiunti alla lista` : 'Sono già tutti in lista');
+      return;
+    }
+    case 'loc': ui.loc = b.dataset.loc; return render();
+    case 'new-prod': return editForm('prod', null);
+    case 'edit-prod': return editForm('prod', h.products[id]);
+  }
+});
+
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-form="add-item"]');
+  if (!f) return;
+  e.preventDefault();
+  const inp = $('#add-item');
+  const v = inp.value;
+  inp.value = '';
+  addFromText(house(), v);
+  $('#add-item')?.focus();
+});
+
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset?.input;
+  if (!k) return;
+  ui[k] = e.target.value;
+  render();
+});
+
+// ---------------------------------------------------------------- avvio
+if (S.lastHouse && S.houses[S.lastHouse]) { ui.view = 'house'; ui.houseId = S.lastHouse; }
+render();
+if (ui.houseId) scheduleSync(ui.houseId, 50);
+checkJoinHash();
+window.addEventListener('hashchange', checkJoinHash);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
