@@ -53,7 +53,7 @@ async function lidl() {
   for (const start of ['https://www.lidl.it/', 'https://www.lidl.it/c/volantino-lidl/s10018048']) {
     try {
       const h = await get(start);
-      for (const m of h.matchAll(/href="(?:https:\/\/www\.lidl\.it)?(\/c\/[a-z0-9-]*offert[a-z0-9-]*\/a\d+)"/g)) pages.add(`https://www.lidl.it${m[1]}`);
+      for (const m of h.matchAll(/href="(?:https:\/\/www\.lidl\.it)?(\/c\/(?:[a-z0-9-]+\/)?[a-z0-9-]*offert[a-z0-9-]*\/a\d+)"/g)) pages.add(`https://www.lidl.it${m[1]}`);
     } catch (e) { console.warn('lidl', e.message); }
     await sleep(800);
   }

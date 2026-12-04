@@ -189,6 +189,25 @@ button.thumb-btn { border-radius: 14px; flex: none; }
 .bump { animation: bump .3s ease; }
 @keyframes bump { 40% { transform: scale(1.25); } }
 
+/* Offerte */
+.offers { display: flex; flex-direction: column; gap: 8px; }
+.offer { display: grid; grid-template-columns: 84px 1fr; gap: 12px; background: var(--card); border-radius: 20px; padding: 10px; box-shadow: var(--shadow); }
+.oimg { width: 84px; height: 84px; border-radius: 14px; object-fit: contain; background: #fff; }
+.obody { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.otop { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 2px; }
+.store { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 8px; letter-spacing: .02em; white-space: nowrap; }
+.oname { font-weight: 800; font-size: 16px; color: var(--text); text-decoration: none; line-height: 1.25; }
+.oprice { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.oprice b { font-size: 22px; font-weight: 900; color: var(--house); }
+.oprice s { color: var(--muted); font-size: 14px; }
+.oprice small { color: var(--muted); font-size: 12px; font-weight: 700; }
+.obottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.flyer { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); color: var(--text); text-decoration: none; }
+.flyer .grow { flex: 1; min-width: 0; }
+.item .main { display: flex; flex-direction: column; align-items: flex-start; }
+.item .main .iname { max-width: 100%; }
+.ohint { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12.5px; font-weight: 800; color: var(--house); background: var(--soft); border-radius: 8px; padding: 3px 8px; }
+
 /* Prodotti */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .pcard { background: var(--card); border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); text-align: left; padding: 6px; transition: transform .2s; }

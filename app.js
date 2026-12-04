@@ -23,7 +23,7 @@ try { S = JSON.parse(localStorage.getItem(LS_KEY)) || fresh(); } catch { S = fre
 S.settings ||= { repo: '', token: '', branch: 'main' };
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
 
-const ui = { view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '' };
+const ui = { view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40 };
 
 const live = (h, col) => Object.values(h[col] || {}).filter((o) => !o.del);
 const byName = (a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' });
@@ -305,6 +305,8 @@ const IC = {
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
   box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 const icon = (n, s = 22, w = 2.2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 
@@ -400,14 +402,17 @@ function viewHouse() {
     const out = all.filter((i) => !(i.qty > 0)).length;
     title = 'In casa';
     sub = [`${all.length} prodotti`, soon && `${soon} in scadenza`, out && `${out} finiti`].filter(Boolean).join(' · ');
+  } else if (ui.tab === 'off') {
+    title = 'Offerte';
+    sub = OFF.data ? `${OFF.data.offerte.length} offerte · aggiornate ${fmtAgg(OFF.data.aggiornato)}` : OFF.err ? 'Offerte non disponibili' : 'Carico le offerte…';
   } else {
     title = 'Prodotti';
     const n = live(h, 'products').length;
     sub = n ? `${n} prodotti con foto` : 'Il catalogo di casa';
   }
   const toBuy = live(h, 'items').filter((i) => !i.done && i.listId === currentList(h)?.id).length;
-  const tabs = [['list', 'list', 'Lista', toBuy], ['inv', 'home', 'In casa'], ['prod', 'camera', 'Prodotti']];
-  const body = ui.tab === 'list' ? viewList(h) : ui.tab === 'inv' ? viewInv(h) : viewProd(h);
+  const tabs = [['list', 'list', 'Lista', toBuy], ['inv', 'home', 'In casa'], ['off', 'tag', 'Offerte'], ['prod', 'camera', 'Prodotti']];
+  const body = ui.tab === 'list' ? viewList(h) : ui.tab === 'inv' ? viewInv(h) : ui.tab === 'off' ? viewOffers(h) : viewProd(h);
   return `
   <header class="hero">
     <div class="hero-top">
@@ -445,7 +450,7 @@ function viewList(h) {
   const order = (c) => { const k = REPARTI.findIndex((r) => r.name === c); return k < 0 ? REPARTI.length - 1.5 : k; };
   const row = (i, cat) => `<div class="item ${i.done ? 'is-done' : ''} ${ui.anim === i.id ? 'anim' : ''} ${ui.fresh && ui.fresh === i.id ? 'fresh' : ''}" data-act="toggle" data-id="${i.id}" role="button" tabindex="0" aria-pressed="${!!i.done}">
       <button class="thumb-btn" data-act="edit-item" data-id="${i.id}" aria-label="Dettagli di ${esc(i.name)}" style="${repStyle(cat)}">${thumb(i.photo, i.name)}</button>
-      <span class="main"><span class="iname">${esc(i.name)}</span>${i.note ? `<span class="imeta">${esc(i.note)}</span>` : ''}</span>
+      <span class="main"><span class="iname">${esc(i.name)}</span>${i.note ? `<span class="imeta">${esc(i.note)}</span>` : ''}${!i.done ? offerHint(i) : ''}</span>
       ${i.qty && (i.qty != 1 || i.unit) ? `<span class="iqty">${fmtQty(i.qty)} ${esc(i.unit || '')}</span>` : ''}
       <span class="check">${icon('check', 16, 3.4)}</span>
     </div>`;
@@ -505,6 +510,124 @@ function viewProd(h) {
         ${p.photo ? `<img class="img" data-photo="${esc(p.photo)}" alt="">` : `<span class="img">${esc(p.name.charAt(0).toUpperCase())}</span>`}
         <div class="n">${esc(p.name)}</div><div class="c">${esc(catOf(h, p))}</div></button>`).join('')}</div>`
       : `<div class="empty"><div class="big">${icon('camera', 34)}</div>${live(h, 'products').length ? 'Nessun risultato.' : 'Fotografa i prodotti che compri di solito (la marca giusta, il formato giusto) così chiunque faccia la spesa sa cosa prendere.'}</div>`}`;
+}
+
+// ---------------------------------------------------------------- offerte
+const OFFERTE_URLS = ['https://raw.githubusercontent.com/DraxArden/spesa-app/main/offerte.json', 'offerte.json'];
+const NEGOZI = {
+  lidl: ['Lidl', '#0050AA', '#FFF000'], eurospin: ['Eurospin', '#003D7C', '#FFFFFF'], conad: ['Conad', '#D6001C', '#FFFFFF'],
+  coop: ['Coop', '#C8102E', '#FFFFFF'], md: ['MD', '#00539F', '#FFFFFF'], acquaesapone: ['Acqua & Sapone', '#006F9F', '#FFFFFF'],
+};
+const OFF = { data: null, at: 0, err: null, loading: null };
+try { const c = JSON.parse(localStorage.getItem('spesa.offerte')); if (c && c.data) { OFF.data = c.data; OFF.at = c.at; } } catch { /* niente */ }
+
+function loadOffers(force) {
+  if (OFF.loading) return OFF.loading;
+  if (!force && OFF.data && Date.now() - OFF.at < 3 * 3600e3) return Promise.resolve();
+  OFF.loading = (async () => {
+    for (const u of OFFERTE_URLS) {
+      try {
+        const r = await fetch(u, { cache: 'no-store' });
+        if (!r.ok) continue;
+        const d = await r.json();
+        if (!Array.isArray(d.offerte)) continue;
+        OFF.data = d; OFF.at = Date.now(); OFF.err = null;
+        try { localStorage.setItem('spesa.offerte', JSON.stringify({ data: d, at: OFF.at })); } catch { /* spazio pieno */ }
+        return;
+      } catch { /* prova la prossima */ }
+    }
+    if (!OFF.data) OFF.err = 'Non riesco a scaricare le offerte. Controlla la connessione e riprova.';
+  })().finally(() => { OFF.loading = null; if (ui.view === 'house') render(); });
+  return OFF.loading;
+}
+
+const euro = (n) => `${(+n).toFixed(2).replace('.', ',')} €`;
+const fmtDay = (d) => new Date(d + 'T00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+function fmtAgg(iso) {
+  const d = new Date(iso), t = new Date();
+  const hh = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === t.toDateString()) return `oggi alle ${hh}`;
+  if (d.toDateString() === new Date(t - 864e5).toDateString()) return `ieri alle ${hh}`;
+  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+}
+const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const toks = (s) => fold(s).split(' ').filter(Boolean);
+const STOP = new Set(['con', 'del', 'della', 'delle', 'dei', 'per', 'senza', 'alla', 'allo', 'agli', 'alle', 'gli', 'una', 'uno']);
+// "mele" trova "Mela", "pomodori" trova "Pomodoro", ma "pane" non trova "Panettone"
+function matches(o, q, loose) {
+  const ws = toks(q).filter((w) => (w.length >= 3 || /\d/.test(w)) && !STOP.has(w));
+  if (!ws.length) return !loose ? false : true;
+  const ot = o._k || (o._k = toks(`${o.nome} ${o.marca}`));
+  return ws.every((w) => {
+    const st = w.length > 3 ? w.slice(0, -1) : w;
+    return ot.some((t) => (loose && t.startsWith(w)) || (t.startsWith(st) && t.length <= w.length + 3));
+  });
+}
+const liveOffers = () => { const today = new Date().toISOString().slice(0, 10); return (OFF.data?.offerte || []).filter((o) => !o.al || o.al >= today); };
+const storePill = (k) => { const [n, bg, fg] = NEGOZI[k] || [k, '#555', '#fff']; return `<span class="store" style="background:${bg};color:${fg}">${esc(n)}</span>`; };
+
+function viewOffers(h) {
+  loadOffers();
+  const d = OFF.data;
+  const search = `<div class="add-row"><input id="off-search" type="search" placeholder="Cerca un prodotto in offerta…" value="${esc(ui.oq)}" data-input="oq" autocomplete="off" aria-label="Cerca nelle offerte" enterkeyhint="search"></div>`;
+  if (!d) return search + `<div class="empty"><div class="big">${icon('tag', 34)}</div>${OFF.err ? esc(OFF.err) : 'Carico le offerte…'}</div>`;
+  const all = liveOffers();
+  const stores = Object.keys(NEGOZI).filter((k) => all.some((o) => o.negozio === k));
+  if (ui.ost !== 'tutti' && !stores.includes(ui.ost)) ui.ost = 'tutti';
+  const chips = `<div class="chips">${['tutti', ...stores].map((k) => `<button class="chip ${ui.ost === k ? 'on' : ''}" data-act="off-store" data-st="${k}">${k === 'tutti' ? 'Tutti' : esc(NEGOZI[k][0])} <span class="muted small">${k === 'tutti' ? all.length : all.filter((o) => o.negozio === k).length}</span></button>`).join('')}</div>`;
+  const disc = (o) => (o.pieno ? 1 - o.prezzo / o.pieno : 0);
+  const list = all.filter((o) => (ui.ost === 'tutti' || o.negozio === ui.ost) && matches(o, ui.oq, true))
+    .sort(ui.oq.trim() ? (a, b) => a.prezzo - b.prezzo : (a, b) => disc(b) - disc(a));
+  const cur = currentList(h);
+  const inList = (o) => cur && live(h, 'items').some((i) => i.listId === cur.id && !i.done && (i.offerId === o.id || norm(i.name) === norm(o.nome)));
+  const card = (o) => {
+    const added = inList(o);
+    return `<div class="offer">
+      ${o.img ? `<img class="oimg" src="${esc(o.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="oimg"></span>'}
+      <div class="obody">
+        <div class="otop">${storePill(o.negozio)}${o.sconto ? `<span class="tag warn">${esc(o.sconto)}</span>` : ''}${o.nota ? `<span class="tag">${esc(o.nota)}</span>` : ''}</div>
+        <a class="oname" href="${esc(o.url || '#')}" target="_blank" rel="noopener">${esc(o.nome)}</a>
+        <div class="imeta">${[o.marca, o.formato].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="oprice"><b>${euro(o.prezzo)}</b>${o.pieno ? `<s>${euro(o.pieno)}</s>` : ''}${o.unitario ? `<small>${esc(o.unitario)}</small>` : ''}</div>
+        <div class="obottom"><span class="imeta">${o.al ? `fino al ${fmtDay(o.al)}` : ''}</span>
+          <button class="btn small ${added ? 'soft' : 'dark'}" data-act="off-add" data-id="${esc(o.id)}" aria-label="Aggiungi ${esc(o.nome)} alla lista">${added ? `${icon('check', 16, 3)} In lista` : `${icon('plus', 16, 3)} Lista`}</button></div>
+      </div>
+    </div>`;
+  };
+  const shown = list.slice(0, ui.omax);
+  const flyers = Object.entries(d.volantini || {}).map(([k, v]) => `<a class="flyer" href="${esc(v.url)}" target="_blank" rel="noopener">${storePill(k)}<span class="grow"><b>Sfoglia il volantino</b><br><span class="imeta">${esc(v.nota || '')}</span></span>${icon('ext', 18)}</a>`).join('');
+  const where = ui.ost === 'tutti' ? stores.map((k) => NEGOZI[k][0]).join(' ed ') : NEGOZI[ui.ost][0];
+  return search + chips
+    + (list.length
+      ? `<div class="offers">${shown.map(card).join('')}</div>${list.length > shown.length ? `<button class="btn" style="width:100%;margin-top:10px" data-act="off-more">Mostra altre (${list.length - shown.length})</button>` : ''}`
+      : `<div class="empty"><div class="big">${icon('search', 34)}</div>${ui.oq ? `Nessuna offerta per “${esc(ui.oq)}” da ${esc(where)}.<br>Prova a guardare nei volantini qui sotto.` : 'Nessuna offerta al momento.'}</div>`)
+    + `<div class="section-title"><span>Altri volantini della zona</span></div><div class="rows">${flyers}</div>`
+    + `<p class="center muted small">Le offerte di ${esc(stores.map((k) => NEGOZI[k][0]).join(' ed ') || 'Lidl ed Eurospin')} si aggiornano ogni mattina dai siti ufficiali: sono le offerte nazionali, controlla che ci siano anche nel tuo punto vendita.</p>`;
+}
+
+function addOffer(h, id) {
+  const o = liveOffers().find((x) => x.id === id);
+  if (!o) return;
+  const l = currentList(h) || put(h, 'lists', { id: uid(), name: 'Spesa', created: now() });
+  const ex = live(h, 'items').find((i) => i.listId === l.id && !i.done && (i.offerId === o.id || norm(i.name) === norm(o.nome)));
+  if (ex) { toast(`“${o.nome}” è già in “${l.name}”`); return; }
+  const shop = NEGOZI[o.negozio]?.[0] || o.negozio;
+  put(h, 'items', {
+    id: uid(), listId: l.id, name: o.nome, qty: 1, unit: '', done: false, created: now(), photo: null, productId: null, offerId: o.id,
+    note: [`${shop} ${euro(o.prezzo)}`, o.al && `fino al ${fmtDay(o.al)}`, o.marca].filter(Boolean).join(' · '),
+  });
+  toast(`🛒 ${o.nome} (${shop}) aggiunto a ${l.name}`);
+}
+
+// piccolo avviso sotto le voci della lista che sono in offerta da qualche parte
+function offerHint(i) {
+  if (!OFF.data || i.offerId) return '';
+  const ms = liveOffers().filter((o) => matches(o, i.name, false));
+  if (!ms.length) return '';
+  const best = ms.reduce((a, b) => (a.prezzo <= b.prezzo ? a : b));
+  const shop = NEGOZI[best.negozio]?.[0] || best.negozio;
+  const txt = ms.length === 1 ? `In offerta da ${shop} a ${euro(best.prezzo)}` : `${ms.length} offerte, da ${euro(best.prezzo)} (${shop})`;
+  return `<button class="ohint" data-act="off-search-item" data-q="${esc(i.name)}">${icon('tag', 13, 2.4)} ${esc(txt)}</button>`;
 }
 
 function confetti() {
@@ -997,6 +1120,10 @@ document.addEventListener('click', (e) => {
     }
     case 'loc': ui.loc = b.dataset.loc; return render();
     case 'new-prod': return editForm('prod', null);
+    case 'off-store': ui.ost = b.dataset.st; ui.omax = 40; return render();
+    case 'off-more': ui.omax += 60; return render();
+    case 'off-add': return addOffer(h, id);
+    case 'off-search-item': ui.tab = 'off'; ui.oq = b.dataset.q; ui.ost = 'tutti'; window.scrollTo(0, 0); return render();
     case 'edit-prod': return editForm('prod', h.products[id]);
   }
 });
@@ -1027,6 +1154,7 @@ document.addEventListener('input', (e) => {
 if (S.lastHouse && S.houses[S.lastHouse]) { ui.view = 'house'; ui.houseId = S.lastHouse; }
 render();
 if (ui.houseId) scheduleSync(ui.houseId, 50);
+setTimeout(() => loadOffers(), 400);
 checkJoinHash();
 window.addEventListener('hashchange', checkJoinHash);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
