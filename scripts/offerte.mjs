@@ -31,7 +31,8 @@ export function parseLidl(html) {
     out.push({
       id: `lidl-${d.productId || d.itemId}`,
       negozio: 'lidl',
-      nome: clean(d.title || d.fullTitle),
+      // nomi di una parola sola (es. "Original") hanno bisogno della marca per avere senso
+      nome: clean((d.title || '').trim().split(/\s+/).length > 1 ? d.title : (d.fullTitle || d.title)),
       marca: brand && brand !== '-' ? clean(brand) : '',
       formato: clean(p.packaging?.text),
       prezzo: p.price,

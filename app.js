@@ -553,15 +553,23 @@ function fmtAgg(iso) {
 const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const toks = (s) => fold(s).split(' ').filter(Boolean);
 const STOP = new Set(['con', 'del', 'della', 'delle', 'dei', 'per', 'senza', 'alla', 'allo', 'agli', 'alle', 'gli', 'una', 'uno']);
-// "mele" trova "Mela", "pomodori" trova "Pomodoro", ma "pane" non trova "Panettone"
+// "mele" trova "Mela", "uova" trova "Uovo", ma "pane" non trova "Panna" né "Panettone"
 function matches(o, q, loose) {
   const ws = toks(q).filter((w) => (w.length >= 3 || /\d/.test(w)) && !STOP.has(w));
   if (!ws.length) return !loose ? false : true;
   const ot = o._k || (o._k = toks(`${o.nome} ${o.marca}`));
   return ws.every((w) => {
     const st = w.length > 3 ? w.slice(0, -1) : w;
-    return ot.some((t) => (loose && t.startsWith(w)) || (t.startsWith(st) && t.length <= w.length + 3));
+    return ot.some((t) => (loose && t.startsWith(w)) || (t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length))));
   });
+}
+// per gli avvisi nella lista: la prima parola cercata deve stare all'inizio del nome dell'offerta
+function headMatch(o, q) {
+  const w = toks(q).find((x) => x.length >= 3 && !STOP.has(x));
+  if (!w) return false;
+  const st = w.length > 3 ? w.slice(0, -1) : w;
+  const head = toks(o.nome).filter((t) => t.length >= 3 && !/^\d/.test(t)).slice(0, 2);
+  return head.some((t) => t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length)));
 }
 const liveOffers = () => { const today = new Date().toISOString().slice(0, 10); return (OFF.data?.offerte || []).filter((o) => !o.al || o.al >= today); };
 const storePill = (k) => { const [n, bg, fg] = NEGOZI[k] || [k, '#555', '#fff']; return `<span class="store" style="background:${bg};color:${fg}">${esc(n)}</span>`; };
@@ -622,7 +630,7 @@ function addOffer(h, id) {
 // piccolo avviso sotto le voci della lista che sono in offerta da qualche parte
 function offerHint(i) {
   if (!OFF.data || i.offerId) return '';
-  const ms = liveOffers().filter((o) => matches(o, i.name, false));
+  const ms = liveOffers().filter((o) => matches(o, i.name, false) && headMatch(o, i.name));
   if (!ms.length) return '';
   const best = ms.reduce((a, b) => (a.prezzo <= b.prezzo ? a : b));
   const shop = NEGOZI[best.negozio]?.[0] || best.negozio;
