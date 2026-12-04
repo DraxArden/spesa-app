@@ -1,0 +1,145 @@
+(function(){
+
+    window.gpUUID = function() {
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(
+            /[xy]/g,
+            function (c) {
+                const r = (Math.random() * 16) | 0,
+                    v = c == "x" ? r : (r & 0x3) | 0x8;
+                return v.toString(16);
+            }
+        );
+    }
+
+    window.gpGetCookie =  function (name) {
+        var mt = document.cookie.match(
+            "(^|;)\\s*" + name + "\\s*=\\s*([^;]+)"
+        );
+        if (mt) return mt.pop();
+        return "";
+    }
+
+    window.gpSetCookie = function (name, value, domain) {
+        document.cookie =
+            name + "=" + value + ";domain=" + domain + ";path=/";
+    }
+
+    window.gpDomain = function(){
+        //read domain
+        var domainParts = location.hostname.split(".");
+        var domain = location.hostname;
+        if (domainParts.length >= 2) {
+            domain = "." + domainParts.slice(-2).join(".");
+        }
+        return domain;
+    }
+
+})();
+(function() {
+
+    // check server uuid only on aem rendered pages, cached pages server uuid on page doesn't have any significate an in that pages is not reported
+    if(!window.ecServerUUID) return;
+
+    // read cookies
+    const uuid = window.gpGetCookie("ecServerUUID");
+    const domain = window.gpDomain();
+
+    //write uuid
+    if ( !uuid || uuid != window.ecServerUUID ) {
+        window.gpSetCookie( "ecServerUUID", window.ecServerUUID, domain);
+    }
+
+})();
+(function(){
+
+    // load current session and domain
+    const session = window.gpGetCookie("ecSess");
+    const domain = window.gpDomain();
+
+    // write session if not already present
+    if (!session) {
+        window.gpSetCookie("ecSess", window.gpUUID(), domain);
+    }
+
+})();
+(function(){
+
+    const thumbPromise = (import('/etc.clientlibs/conad-common/clientlibs/clientlib-global-protection/resources/chunks/thumbmark.js').then(() => {
+        ThumbmarkJS.setOption('exclude', ['canvas', 'plugins', 'permissions', 'webgl', 'system.browser.version']);
+        return ThumbmarkJS;
+    }).then((thumbmark) => thumbmark.getFingerprint()));
+
+    // create thumbmark getFingerprint
+    window.gpGetFingerprint = async () => {
+        return await thumbPromise;
+    }
+
+})();
+
+
+(function(){
+
+
+    // Initialize an agent at application startup, once per page/app.
+    const botdPromise = import('/etc.clientlibs/conad-common/clientlibs/clientlib-global-protection/resources/chunks/botd.js').then((Botd) => Botd.load())
+    let v2Id = undefined;
+    
+    window.gpGetProtectionToken = async (action, infos = null) => {
+
+        // botd
+        const botd = await botdPromise;
+        const detection = await botd.detect();
+
+        // fingerprint
+        const fingerprint = await window.gpGetFingerprint();
+
+        // make request
+        const responseStep0 = await fetch("/api/common/protection.json?step=zero", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                feBot: detection.bot,
+                fingerprint,
+                action,
+                infos
+            })
+        });
+
+        // verify step 0
+        const dataStep0 = (await responseStep0.json())?.data;
+        if(!dataStep0) throw "Sorry, Something goes wrong";
+        if(dataStep0.ok) return dataStep0.token;
+
+        // captcha enterprise
+        const captchaEnterprisePromise = new Promise((resolve) => {
+            grecaptcha.enterprise.ready(() => {
+                grecaptcha.enterprise.execute(window.recaptchaEnterpriseSitekey, { action }).then((token) => {
+                    resolve(token);
+                });
+            });
+        });
+        const captchaEnterpriseToken = await captchaEnterprisePromise;
+
+        // make request
+        const responseStep1 = await fetch("/api/common/protection.json?step=one", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                token: dataStep0.token,
+                captchaToken: captchaEnterpriseToken,
+                fingerprint
+            })
+        });
+        const dataStep1 = (await responseStep1.json())?.data;
+        if(!dataStep1) throw "Sorry, Something goes wrong";
+        if(dataStep1.ok) return dataStep1.token;
+
+        throw "Sorry, I think you are a bot"
+    }
+
+
+})();

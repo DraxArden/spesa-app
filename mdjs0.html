@@ -1,0 +1,48 @@
+
+function get_cookie(name){
+    return document.cookie.split(';').some(c => {
+        return c.trim().startsWith(name + '=');
+    });
+}
+ // jQuery("#sfoglia-volantino a").click(function(){
+
+      if(get_cookie('pv_preferito') == false){
+        //jQuery("#sfoglia-volantino").append("<br>SFOGLIA IL VOLANTINO E SCOPRI LE PROMOZIONI<input type='text' name='search_pv' value='' placeholder='Cerca per idirizzo o CAP'>");
+        //badge-puntivendita
+        
+        //jQuery("#cerca-puntivendita").show();
+      
+      }else{
+
+        jQuery.ajax({
+            url:"/punti_vendita_admin/get_cookies_negozi.php",
+            method:"POST", //First change type to method here
+            success:function(response) {
+                //console.log(response);
+                var returnedData = JSON.parse(response);
+                if(returnedData.cookies != null){
+                    jQuery("#badge-puntivendita").html("<a class='label-negozio-preferito' href='"+returnedData.cookies.link_scheda.replace("https://www.mdspa.it","") +"'>"
+                    +"<div class='colonna_negpref' style='display: inline-block;width: auto;float: left;'>"
+                    +   "<i class='fa fa-heart'></i><span class='negozio-home-preferito'> Negozio preferito</span>"
+                    +"</div>"
+                    +"<div class='colonna_indirizzo'>"
+                    +"    <span class='citta-home-cookie'>MD <strong>"
+                            +returnedData.cookies.citta.toUpperCase()  
+                            +" ("+ returnedData.cookies.sigla.toUpperCase()  
+                            +") " 
+                            +"</strong>"
+                    +"</span>"
+                    +"    <span class='indirizzo-home-cookie'>"
+					+returnedData.cookies.indirizzo
+					+"</span>"
+                    +" </div>"
+                +"</a>");
+                }
+            }
+        });
+      }
+  //});
+
+
+  
+
