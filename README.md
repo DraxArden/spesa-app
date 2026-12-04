@@ -7,6 +7,8 @@ Web app per gestire la spesa di casa, da installare sul telefono come un'app nor
   (riconosciuto in automatico, modificabile), barra di avanzamento e coriandoli quando hai preso tutto.
 - **Inventario**: cosa c'è in casa, dove (Frigo, Dispensa…), quantità con + e −, scadenze evidenziate.
   Quando un prodotto finisce lo metti in lista con un tocco; dopo la spesa sposti tutto il carrello in inventario.
+- **Scansione dei codici a barre**: in "In casa" inquadri i prodotti uno dopo l'altro; i nomi arrivano gratis da
+  Open Food Facts senza marca (es. "Passata di pomodoro, 700 g"). I prodotti sconosciuti li scrivi una volta e la casa li impara.
 - **Prodotti con foto**: fotografi i prodotti che comprate di solito, così chi va a fare la spesa prende quello giusto.
 - **Condivisione con QR code**: chi crea la casa mostra un QR, l'altro lo inquadra dall'app (o con la fotocamera
   del telefono) ed entra nella casa. Da lì in poi tutti vedono le stesse liste, lo stesso inventario e le stesse foto.
@@ -91,6 +93,7 @@ e apri `http://localhost:8000`. La fotocamera funziona solo su `https` o `localh
 | `sw.js`, `manifest.webmanifest`, `icons/` | installazione come app e uso offline |
 | `cat.js`, `img/gattino.png` | il gattino in pixel art e le sue scenette |
 | `lib/qrcode.js`, `lib/jsQR.js` | creazione e lettura dei QR code (librerie open source MIT) |
+| `lib/zxing.min.js` | lettura dei codici a barre dove il telefono non ha un lettore integrato (ZXing, Apache 2.0) |
 
 ## Crediti
 Il gattino è disegnato nello stile del pacchetto **Retro Cats Free**; la posa che dorme e il gomitolo vengono da quel

@@ -11,7 +11,7 @@ const norm = (s) => String(s || '').trim().toLowerCase();
 const fmtQty = (q) => (q == null || q === '' ? '' : String(+(+q).toFixed(2)).replace('.', ','));
 const parseNum = (v, d = 0) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : d; };
 
-const COLS = ['lists', 'items', 'inventory', 'products'];
+const COLS = ['lists', 'items', 'inventory', 'products', 'codes'];
 const LOCATIONS = ['Frigo', 'Freezer', 'Dispensa', 'Bagno', 'Pulizia', 'Altro'];
 const HOUSE_EMOJI = ['🏠', '🏡', '🏘️', '🏖️', '🏔️', '🏢'];
 
@@ -160,7 +160,7 @@ async function testConnection(sync) {
 const canon = (v) => Array.isArray(v) ? `[${v.map(canon).join(',')}]`
   : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',')}}`
   : JSON.stringify(v);
-const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', color: h.color || '', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {} });
+const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', color: h.color || '', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {}, codes: h.codes || {} });
 
 function mergeInto(h, d) {
   let diff = false;
@@ -306,6 +306,8 @@ const IC = {
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
   box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+  barcode: '<path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 const icon = (n, s = 22, w = 2.2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -489,12 +491,12 @@ function viewInv(h) {
   const row = (i) => `<div class="item ${i.qty > 0 ? '' : 'zero'}" style="cursor:default">
       <button class="thumb-btn" data-act="edit-inv" data-id="${i.id}" aria-label="Dettagli di ${esc(i.name)}" style="${repStyle(catOf(h, i))}">${thumb(i.photo, i.name)}</button>
       <button class="main" data-act="edit-inv" data-id="${i.id}" style="text-align:left"><span class="iname" style="display:block">${esc(i.name)}</span>
-        <span class="imeta">${i.loc ? `<span>${esc(i.loc)}</span>` : ''}${expiryTag(i.exp)}${i.qty > 0 ? '' : '<span class="tag danger">finito</span>'}</span></button>
+        <span class="imeta">${i.loc ? `<span>${esc(i.loc)}</span>` : ''}${i.note ? `<span>${esc(i.note)}</span>` : ''}${expiryTag(i.exp)}${i.qty > 0 ? '' : '<span class="tag danger">finito</span>'}</span></button>
       <span class="stepper"><button data-act="inv-dec" data-id="${i.id}" aria-label="Meno">−</button><span class="q ${ui.anim === i.id ? 'bump' : ''}">${fmtQty(i.qty || 0)}</span><button data-act="inv-inc" data-id="${i.id}" aria-label="Più">+</button></span>
       <button class="icon-btn" data-act="inv-to-list" data-id="${i.id}" aria-label="Metti ${esc(i.name)} in lista">${icon('cart', 20)}</button>
     </div>`;
   return `
-    <div class="add-row"><input id="inv-search" placeholder="Cerca in casa…" value="${esc(ui.q)}" data-input="q" autocomplete="off" aria-label="Cerca in casa"><button class="btn dark" data-act="new-inv" aria-label="Aggiungi in casa">${icon('plus', 24, 3)}</button></div>
+    <div class="add-row"><input id="inv-search" placeholder="Cerca in casa…" value="${esc(ui.q)}" data-input="q" autocomplete="off" aria-label="Cerca in casa"><button class="btn primary" data-act="scan-codes" aria-label="Scansiona i codici a barre">${icon('barcode', 24, 2.4)}</button><button class="btn dark" data-act="new-inv" aria-label="Aggiungi in casa">${icon('plus', 24, 3)}</button></div>
     <div class="chips">${locs.map((l) => `<button class="chip ${ui.loc === l ? 'on' : ''}" data-act="loc" data-loc="${esc(l)}">${esc(l)}</button>`).join('')}</div>
     ${!list.length ? `<div class="empty"><div class="big">${icon('home', 34)}</div>${all.length ? 'Niente qui.' : 'L’inventario è vuoto. Aggiungi quello che hai in casa, oppure sposta qui la spesa appena fatta dalla lista.'}</div>` : ''}
     ${out.length ? `<div class="section-title"><span>Finiti (${out.length})</span><button class="btn small soft" data-act="out-to-list">${icon('cart', 16)} Tutti in lista</button></div><div class="rows">${out.map(row).join('')}</div>` : ''}
@@ -636,6 +638,251 @@ function offerHint(i) {
   const shop = NEGOZI[best.negozio]?.[0] || best.negozio;
   const txt = ms.length === 1 ? `In offerta da ${shop} a ${euro(best.prezzo)}` : `${ms.length} offerte, da ${euro(best.prezzo)} (${shop})`;
   return `<button class="ohint" data-act="off-search-item" data-q="${esc(i.name)}">${icon('tag', 13, 2.4)} ${esc(txt)}</button>`;
+}
+
+// ---------------------------------------------------------------- codici a barre
+// Si inquadrano i prodotti uno dopo l'altro: ogni codice viene cercato su Open Food Facts (gratuito),
+// si toglie la marca e si tiene solo cosa è. Le correzioni fatte a mano restano "imparate" per tutta la casa.
+const OFF_DB = [
+  ['https://world.openfoodfacts.org', null],
+  ['https://world.openproductsfacts.org', 'Casa e pulizia'],
+  ['https://world.openbeautyfacts.org', 'Igiene e cura'],
+];
+const OFF_CATS = [
+  [/frozen|surgel/, 'Surgelati'],
+  [/(^|:)eggs|dairies|cheeses|milks|yogurts|butters|creams|fermented-milk/, 'Latticini e uova'],
+  [/fruits|vegetables|salads|fresh-herbs|potatoes/, 'Frutta e verdura'],
+  [/meats|hams|sausages|salamis|fishes|seafood|poultry|cold-cuts/, 'Carne e pesce'],
+  [/beverages|waters|wines|beers|juices|sodas|alcoholic/, 'Bevande'],
+  [/pastas|rices|flours|oils|sauces|canned|legumes|condiments|salty-snacks|crisps|sugars|salts|spices|tomato/, 'Dispensa'],
+  [/breads|biscuits|breakfast|coffees|teas|cereals|pastries|cakes|spreads|jams|honeys|chocolates|sweet-snacks|confectioneries/, 'Forno e colazione'],
+];
+let codeCache = {};
+try { codeCache = JSON.parse(localStorage.getItem('spesa.codici')) || {}; } catch { /* niente */ }
+const saveCodeCache = () => {
+  const keys = Object.keys(codeCache);
+  if (keys.length > 800) keys.slice(0, keys.length - 800).forEach((k) => delete codeCache[k]);
+  try { localStorage.setItem('spesa.codici', JSON.stringify(codeCache)); } catch { /* pieno */ }
+};
+
+// "Passata di Pomodoro MUTTI" -> "Passata di pomodoro"; tiene le sigle come DOP, IGP, UHT
+function genericName(p) {
+  const pick = (s) => String(s || '').trim();
+  const gen = pick(p.generic_name_it);
+  let n = gen && gen.length <= 45 ? gen : pick(p.product_name_it) || pick(p.product_name) || gen || pick(p.generic_name);
+  for (const b of String(p.brands || '').split(',').map((x) => x.trim()).filter((x) => x.length > 1)) {
+    n = n.replace(new RegExp(`(^|\\s|-)${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|$|,|-)`, 'ig'), ' ');
+  }
+  n = n.replace(/\s{2,}/g, ' ').replace(/^[\s\-–,.:]+|[\s\-–,.:]+$/g, '').trim();
+  if (!n) return '';
+  n = n.split(' ').map((w) => (/^[A-Z]{2,4}$/.test(w) ? w : w.toLowerCase())).join(' ');
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+function catFromTags(tags, fallback) {
+  const t = (tags || []).join(' ');
+  for (const [re, cat] of OFF_CATS) if (re.test(t)) return cat;
+  return fallback || '';
+}
+const validEan = (c) => {
+  if (!/^\d{8}$|^\d{12,13}$/.test(c)) return false;
+  const d = c.padStart(13, '0').split('').map(Number);
+  const sum = d.slice(0, 12).reduce((s, x, i) => s + x * (i % 2 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === d[12];
+};
+
+async function lookupCode(h, code) {
+  const own = h.codes?.[code];
+  if (own && !own.del) return { name: own.name, cat: own.cat || '', size: own.size || '', src: 'casa' };
+  if (codeCache[code]) return codeCache[code];
+  for (const [base, cat] of OFF_DB) {
+    let r;
+    try { r = await fetch(`${base}/api/v2/product/${code}.json?fields=product_name,product_name_it,generic_name,generic_name_it,brands,quantity,categories_tags&lc=it`); }
+    catch { return { error: true }; }
+    if (!r.ok) continue;
+    const j = await r.json().catch(() => null);
+    if (!j || j.status !== 1 || !j.product) continue;
+    const name = genericName(j.product);
+    if (!name) continue;
+    const res = { name, size: String(j.product.quantity || '').trim(), cat: catFromTags(j.product.categories_tags, cat), src: 'off' };
+    codeCache[code] = res;
+    saveCodeCache();
+    return res;
+  }
+  return null;
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if ([...document.scripts].some((s) => s.src.endsWith(src))) return res();
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+async function makeDecoder() {
+  if ('BarcodeDetector' in window) {
+    try {
+      const f = await BarcodeDetector.getSupportedFormats();
+      const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e'].filter((x) => f.includes(x));
+      if (want.includes('ean_13')) {
+        const det = new BarcodeDetector({ formats: want });
+        return async (video) => (await det.detect(video)).map((b) => b.rawValue);
+      }
+    } catch { /* passo alla libreria */ }
+  }
+  await loadScript('lib/zxing.min.js');
+  const Z = window.ZXing;
+  const hints = new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  const reader = new Z.MultiFormatReader();
+  reader.setHints(hints);
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  return async (video) => {
+    // solo la fascia centrale, dove c'è il riquadro
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw) return [];
+    const sw = vw * 0.9, sh = vh * 0.45, sc = Math.min(1, 960 / sw);
+    c.width = Math.round(sw * sc); c.height = Math.round(sh * sc);
+    ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    try {
+      const bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)));
+      return [reader.decode(bmp).getText()];
+    } catch { return []; }
+  };
+}
+let audioCtx;
+function beep() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 1760; g.gain.value = 0.08;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.09);
+  } catch { /* niente */ }
+  try { navigator.vibrate && navigator.vibrate(50); } catch { /* niente */ }
+}
+
+function scanCodes() {
+  const h = house();
+  const batch = [];
+  let stream = null, closed = false, loc = ui.loc !== 'Tutti' ? ui.loc : 'Dispensa', last = '', lastAt = 0;
+  onCloseModal = () => { closed = true; stream && stream.getTracks().forEach((t) => t.stop()); };
+  const locs = [...new Set([...LOCATIONS, ...live(h, 'inventory').map((i) => i.loc).filter(Boolean)])];
+  modal(`
+    <h2><span>Scansiona i prodotti</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="video-wrap scan"><video id="sv" playsinline muted></video><div class="frame bar-frame"></div>
+      <div class="scan-flash" id="sflash"></div><button class="hbtn torch" id="torch" hidden aria-label="Torcia">${icon('sun', 20)}</button></div>
+    <p class="center muted small" id="smsg">Inquadra il codice a barre di un prodotto alla volta.</p>
+    <div class="field"><label>Dove li metti</label><div class="chips" id="slocs">${locs.map((l) => `<button class="chip ${l === loc ? 'on' : ''}" data-loc="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
+    <div id="sbatch"></div>
+    <form class="add-row" id="sman" style="margin-top:8px"><input id="scode" inputmode="numeric" placeholder="…oppure scrivi il codice" autocomplete="off" aria-label="Codice a barre"><button class="btn soft" type="submit">Aggiungi</button></form>
+    <div class="actions"><button class="btn primary grow" id="sdone" disabled>Aggiungi in casa</button></div>
+    <p class="center muted small">Nomi da <a href="https://it.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, database libero e gratuito.</p>`, async (m) => {
+    const box = $('#sbatch', m);
+    const draw = () => {
+      const n = batch.reduce((s, b) => s + b.qty, 0);
+      box.innerHTML = batch.length ? `<div class="rows">${batch.map((b, k) => `<div class="item scanrow" style="${repStyle(b.cat || guessRep(b.name || ''))}">
+          <span class="thumb ph">${b.status === 'cerco' ? '…' : esc((b.name || '?').charAt(0).toUpperCase())}</span>
+          <span class="main"><input class="sname" data-k="${k}" value="${esc(b.name || '')}" placeholder="${b.status === 'cerco' ? 'Cerco…' : 'Cos’è? (es. Passata di pomodoro)'}" aria-label="Nome del prodotto">
+            <span class="imeta">${b.status === 'nuovo' ? '<span class="tag warn">non trovato: scrivi cos’è</span>' : b.status === 'errore' ? '<span class="tag danger">senza rete: scrivi cos’è</span>' : esc(b.size || '')}</span></span>
+          <span class="stepper"><button data-dec="${k}" aria-label="Meno">−</button><span class="q">${b.qty}</span><button data-inc="${k}" aria-label="Più">+</button></span>
+        </div>`).join('')}</div>` : '';
+      const btn = $('#sdone', m);
+      btn.disabled = !batch.length || batch.some((b) => b.status === 'cerco');
+      btn.textContent = n ? `Aggiungi ${n} ${n === 1 ? 'prodotto' : 'prodotti'} in casa` : 'Aggiungi in casa';
+    };
+    box.addEventListener('input', (e) => { const k = e.target.dataset.k; if (k != null) { batch[k].name = e.target.value; batch[k].edited = true; $('#sdone', m).disabled = batch.some((b) => b.status === 'cerco'); } });
+    box.addEventListener('click', (e) => {
+      const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
+      if (inc) { batch[inc.dataset.inc].qty++; draw(); }
+      if (dec) { const b = batch[dec.dataset.dec]; if (--b.qty <= 0) batch.splice(dec.dataset.dec, 1); draw(); }
+    });
+    $('#slocs', m).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-loc]'); if (!b) return;
+      loc = b.dataset.loc; $$('#slocs .chip', m).forEach((x) => x.classList.toggle('on', x === b));
+    });
+    const add = async (code) => {
+      const ex = batch.find((b) => b.code === code);
+      const fl = $('#sflash', m); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+      beep();
+      if (ex) { ex.qty++; draw(); $('#smsg', m).textContent = `${ex.name || code}: ${ex.qty}`; return; }
+      const b = { code, qty: 1, status: 'cerco', name: '', size: '', cat: '' };
+      batch.unshift(b); draw();
+      const r = await lookupCode(h, code);
+      if (r && !r.error) { b.name = b.edited ? b.name : r.name; b.size = r.size; b.cat = r.cat; b.status = 'ok'; b.src = r.src; }
+      else b.status = r && r.error ? 'errore' : 'nuovo';
+      $('#smsg', m).textContent = b.name ? `Trovato: ${b.name}` : 'Prodotto non trovato: scrivi tu cos’è.';
+      draw();
+    };
+    $('#sman', m).onsubmit = (e) => {
+      e.preventDefault();
+      const c = $('#scode', m).value.replace(/\D/g, '');
+      if (!validEan(c)) { toast('Codice non valido'); return; }
+      $('#scode', m).value = '';
+      add(c);
+    };
+    $('#sdone', m).onclick = () => {
+      const t = now();
+      let n = 0;
+      h.codes ||= {};
+      for (const b of batch) {
+        const name = (b.name || '').trim();
+        if (!name) continue;
+        const cat = b.cat || '';
+        // la casa impara i nomi corretti a mano (o i prodotti nuovi), così la prossima volta li riconosce
+        if (b.edited || b.status !== 'ok' || b.src !== 'casa') h.codes[b.code] = { id: b.code, name, cat, size: b.size || '', at: t };
+        const ex = live(h, 'inventory').find((i) => norm(i.name) === norm(name));
+        if (ex) { ex.qty = (ex.qty || 0) + b.qty; if (!ex.loc) ex.loc = loc; ex.at = t; }
+        else {
+          const id = uid();
+          h.inventory[id] = { id, name, qty: b.qty, unit: '', loc, note: b.size || '', cat, created: t, at: t };
+        }
+        n += b.qty;
+      }
+      closeModal();
+      ui.anim = null;
+      changed(h);
+      toast(`${n} ${n === 1 ? 'prodotto aggiunto' : 'prodotti aggiunti'} in ${loc}`);
+    };
+    draw();
+    // fotocamera
+    const v = $('#sv', m);
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (closed) { stream.getTracks().forEach((t) => t.stop()); return; }
+      v.srcObject = stream;
+      await v.play();
+    } catch {
+      $('#smsg', m).textContent = 'Fotocamera non disponibile: puoi scrivere i codici a mano.';
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    try {
+      if (track.getCapabilities?.().torch) {
+        let on = false;
+        const tb = $('#torch', m); tb.hidden = false;
+        tb.onclick = () => { on = !on; track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); tb.classList.toggle('on', on); };
+      }
+    } catch { /* niente */ }
+    let decode;
+    try { decode = await makeDecoder(); } catch { $('#smsg', m).textContent = 'Lettore non disponibile: scrivi i codici a mano.'; return; }
+    while (!closed) {
+      if (v.readyState >= 2) {
+        const codes = await decode(v).catch(() => []);
+        for (const c of codes) {
+          if (!validEan(c)) continue;
+          const tnow = Date.now();
+          // lo stesso codice rimasto davanti alla fotocamera non conta due volte
+          if (c === last && tnow - lastAt < 2200) { lastAt = tnow; continue; }
+          last = c; lastAt = tnow;
+          add(c);
+        }
+      }
+      await new Promise((r) => setTimeout(r, 140));
+    }
+  });
 }
 
 function confetti() {
@@ -1105,6 +1352,7 @@ document.addEventListener('click', (e) => {
     }
     case 'to-inventory': return moveDoneToInventory(h);
     case 'new-inv': return editForm('inv', null);
+    case 'scan-codes': return scanCodes();
     case 'edit-inv': return editForm('inv', h.inventory[id]);
     case 'inv-inc': case 'inv-dec': {
       const i = h.inventory[id];
