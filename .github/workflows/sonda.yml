@@ -1,5 +1,12 @@
 name: Sonda siti offerte
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: 'JSON {nome: url} da scaricare (vuoto = elenco predefinito)'
+        required: false
+permissions:
+  contents: write
 jobs:
   sonda:
     runs-on: ubuntu-latest
@@ -8,5 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/sonda.mjs
-      - uses: actions/upload-artifact@v4
-        with: { name: sonda, path: sonda/ }
+        env:
+          URLS: ${{ inputs.urls }}
+      - name: Salva nel ramo sonda
+        run: |
+          cd sonda
+          git init -q -b sonda
+          git config user.name "sonda"; git config user.email "sonda@users.noreply.github.com"
+          git add -A; git commit -qm "sonda $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sonda
