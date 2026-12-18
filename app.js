@@ -23,7 +23,7 @@ try { S = JSON.parse(localStorage.getItem(LS_KEY)) || fresh(); } catch { S = fre
 S.settings ||= { repo: '', token: '', branch: 'main' };
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
 
-const ui = { view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40, rq: '', rf: 'ho' };
+const ui = { yt: null, view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40, rq: '', rf: 'ho' };
 
 const live = (h, col) => Object.values(h[col] || {}).filter((o) => !o.del);
 const byName = (a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' });
@@ -307,6 +307,7 @@ const IC = {
   box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   chef: '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M2 11h20M9 4c-.7.8-.7 1.7 0 2.5M13 4c-.7.8-.7 1.7 0 2.5"/>',
+  play: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   barcode: '<path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/>',
@@ -972,6 +973,7 @@ function viewRecipes(h) {
   else if (RTYPES.includes(ui.rf)) list = list.filter(({ r }) => r.t === ui.rf);
   else if (ui.rf === 'ho' && !q) list = list.filter(({ m }) => m.score >= 0.5 && m.missing.length <= 2);
   list.sort((a, b) => (b.m.expiring.length > 0) - (a.m.expiring.length > 0) || b.m.score - a.m.score || a.m.missing.length - b.m.missing.length || a.r.n.localeCompare(b.r.n, 'it'));
+  const yt = ui.rf === 'ho' && !q && inv.length ? ytBox(h) : '';
   const intro = !inv.length && ui.rf === 'ho' && !q
     ? `<div class="note info">Aggiungi in <b>In casa</b> cosa hai (anche con la scansione dei codici a barre): qui vedrai le ricette che puoi preparare. Intanto guarda <b>Tutte</b>.</div>` : '';
   const card = ({ r, m }) => {
@@ -984,7 +986,7 @@ function viewRecipes(h) {
       ${m.expiring.length ? `<span class="tag warn">usa ${esc(m.expiring.slice(0, 2).join(', ').toLowerCase())}: scade presto</span>` : ''}
     </button>`;
   };
-  return search + chips + intro + (list.length
+  return search + chips + intro + yt + (list.length
     ? `<div class="rgrid">${list.map(card).join('')}</div>`
     : `<div class="empty"><div class="big">${icon('chef', 34)}</div>${q ? `Nessuna ricetta per “${esc(q)}”.` : ui.rf === 'ho' && inv.length ? 'Con quello che hai in casa non trovo ricette complete.<br>Guarda in <b>Tutte</b>: ti dico cosa manca.' : 'Nessuna ricetta.'}</div>`)
     + `<p class="center muted small">Tocca una ricetta per vedere ingredienti e procedimento e mettere in lista quello che manca.</p>`;
@@ -1025,6 +1027,7 @@ function openRecipe(h, id) {
         <div class="section-title"><span>Ingredienti</span><span class="small">spunta cosa mettere in lista</span></div>
         <div class="rings">${rows}</div>
         <div class="actions"><button class="btn primary grow" id="r-add" ${n ? '' : 'disabled'}>${icon('cart', 18)} ${n ? `Metti in lista ${n} ${n === 1 ? 'ingrediente' : 'ingredienti'}` : 'Hai già tutto'}</button></div>
+        <a class="btn yt" href="${ytUrl(`ricetta ${r.n}`)}" target="_blank" rel="noopener">${icon('play', 18, 2.4)} Guarda come si fa su YouTube</a>
         <div class="section-title"><span>Procedimento</span></div>
         <ol class="steps">${r.s.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
         ${r.src ? `<p class="small muted">Fonte: <a href="${esc(r.src)}" target="_blank" rel="noopener">${esc(r.src.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a></p>` : ''}
@@ -1128,7 +1131,8 @@ function parseIngAny(line) {
 }
 // toglie le parole che non servono a riconoscere l'ingrediente in dispensa: "Pecorino romano DOP" -> "pecorino"
 const ING_EXTRA = new Set(['dop', 'igp', 'stg', 'bio', 'biologico', 'fino', 'fine', 'grosso', 'nero', 'intero', 'intera', 'scremato', 'parzialmente',
-  'extravergine', 'extra', 'vergine', 'romano', 'reggiano', 'padano', 'campana', '00', '0', 'medie', 'medi', 'media', 'grandi', 'grande', 'freschi', 'fresche', 'fresco', 'fresca', 'tipo']);
+  'extravergine', 'extra', 'vergine', 'romano', 'reggiano', 'padano', 'campana', '00', '0', 'medie', 'medi', 'media', 'grandi', 'grande', 'freschi', 'fresche', 'fresco', 'fresca', 'tipo',
+  'stagionato', 'stagionata', 'affumicato', 'affumicata', 'grattugiato', 'grattugiata']);
 const ING_SYN = { tuorli: 'uova', tuorlo: 'uova', albumi: 'uova', albume: 'uova', uovo: 'uova', 'olio di oliva': 'olio', "olio d'oliva": 'olio', 'olio evo': 'olio' };
 function cleanIngName(name) {
   let n = String(name).toLowerCase().replace(/^(di|d')\s*/i, '').replace(/[,;:.]+$/, '').trim();
@@ -1168,6 +1172,33 @@ function parseRecipeText(text) {
   }
   out.t = guessType(`${out.n} ${out.i.map((x) => x[0]).join(' ')}`);
   return out;
+}
+
+// ---------------------------------------------------------------- video su YouTube
+const ytUrl = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+const NON_CIBO = new Set(['Casa e pulizia', 'Igiene e cura', 'Bevande']);
+// ingredienti di casa utili per cucinare, prima quelli che scadono
+function ytIngredients(h) {
+  const seen = new Set();
+  return live(h, 'inventory').filter((i) => i.qty > 0 && !NON_CIBO.has(catOf(h, i)) && !STAPLE.test(cleanIngName(i.name)))
+    .sort((a, b) => daysTo(a.exp) - daysTo(b.exp) || byName(a, b))
+    .map((i) => ({ k: i.id, name: ytName(i.name), soon: daysTo(i.exp) <= 3 }))
+    .filter((x) => !seen.has(x.name) && seen.add(x.name));
+}
+// "Lasagne all'uovo" -> "lasagne", "Spaghetti n.5" -> "spaghetti", "Passata di pomodoro" resta com'è
+const ytName = (n) => cleanIngName(n).replace(/\s+(all'|alla|alle|allo|al|ai|agli|n\.?\s*\d|\d).*$/, '').split(' ').slice(0, 3).join(' ');
+const ytDefault = (h) => ytIngredients(h).slice(0, 3).map((x) => x.k);
+function ytBox(h) {
+  const all = ytIngredients(h).slice(0, 14);
+  if (!all.length) return '';
+  ui.yt ||= ytDefault(h);
+  const sel = all.filter((x) => ui.yt.includes(x.k));
+  const q = `ricetta ${sel.map((x) => x.name).join(' ')}`;
+  return `<div class="ytbox">
+    <div class="yttitle">${icon('play', 20, 2.4)} Idee video con quello che hai</div>
+    <div class="chips">${all.map((x) => `<button class="chip ${ui.yt.includes(x.k) ? 'on' : ''}" data-act="yt-ing" data-k="${esc(x.k)}">${esc(x.name)}${x.soon ? ' ⏳' : ''}</button>`).join('')}</div>
+    ${sel.length ? `<a class="btn yt" href="${ytUrl(q)}" target="_blank" rel="noopener">Cerca “${esc(q)}” su YouTube</a>` : '<p class="muted small">Scegli uno o più ingredienti.</p>'}
+  </div>`;
 }
 
 function importModal(h) {
@@ -1736,6 +1767,7 @@ document.addEventListener('click', (e) => {
     case 'open-recipe': return openRecipe(h, id);
     case 'new-recipe': return recipeForm(h, null);
     case 'import-recipe': return importModal(h);
+    case 'yt-ing': { ui.yt ||= ytDefault(h); const k = b.dataset.k; ui.yt = ui.yt.includes(k) ? ui.yt.filter((x) => x !== k) : [...ui.yt, k]; return render(); }
     case 'off-store': ui.ost = b.dataset.st; ui.omax = 40; return render();
     case 'off-more': ui.omax += 60; return render();
     case 'off-add': return addOffer(h, id);

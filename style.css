@@ -242,6 +242,13 @@ button.thumb-btn { border-radius: 14px; flex: none; }
 .steps li::marker { font-weight: 900; color: var(--house); }
 textarea { resize: vertical; font-weight: 600; line-height: 1.4; }
 
+/* YouTube */
+.btn.yt { background: #CC0000; color: #fff; width: 100%; margin-top: 12px; text-decoration: none; }
+.ytbox { background: var(--card); border-radius: 20px; padding: 12px 14px; box-shadow: var(--shadow); margin-bottom: 12px; }
+.ytbox .chips { padding-bottom: 4px; flex-wrap: wrap; }
+.ytbox .btn.yt { margin-top: 6px; }
+.yttitle { display: flex; align-items: center; gap: 8px; font-weight: 900; margin-bottom: 8px; color: #CC0000; }
+
 /* Prodotti */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .pcard { background: var(--card); border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); text-align: left; padding: 6px; transition: transform .2s; }
