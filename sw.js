@@ -1,5 +1,5 @@
 // Cache dell'app per l'uso offline. Le chiamate a GitHub non passano mai dalla cache.
-const CACHE = 'spesa-v11';
+const CACHE = 'spesa-v12';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'ricette.json', 'cat.js', 'img/gattino.png', 'manifest.webmanifest', 'lib/qrcode.js', 'lib/jsQR.js', 'lib/zxing.min.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
