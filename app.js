@@ -307,6 +307,7 @@ const IC = {
   box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   chef: '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M2 11h20M9 4c-.7.8-.7 1.7 0 2.5M13 4c-.7.8-.7 1.7 0 2.5"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   barcode: '<path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
@@ -958,7 +959,7 @@ const fmtIngQty = (q, u, f) => {
 const RTYPES = ['Primi', 'Secondi', 'Contorni', 'Zuppe', 'Piatti unici', 'Antipasti', 'Dolci', 'Colazione'];
 function viewRecipes(h) {
   loadRecipes();
-  const search = `<div class="add-row"><input id="ric-search" type="search" placeholder="Cerca una ricetta o un ingrediente…" value="${esc(ui.rq)}" data-input="rq" autocomplete="off" aria-label="Cerca ricette" enterkeyhint="search"><button class="btn dark" data-act="new-recipe" aria-label="Nuova ricetta">${icon('plus', 24, 3)}</button></div>`;
+  const search = `<div class="add-row"><input id="ric-search" type="search" placeholder="Cerca una ricetta o un ingrediente…" value="${esc(ui.rq)}" data-input="rq" autocomplete="off" aria-label="Cerca ricette" enterkeyhint="search"><button class="btn primary" data-act="import-recipe" aria-label="Importa una ricetta da un link o da un testo">${icon('download', 22, 2.4)}</button><button class="btn dark" data-act="new-recipe" aria-label="Nuova ricetta">${icon('plus', 24, 3)}</button></div>`;
   if (!RIC.list) return search + `<div class="empty"><div class="big">${icon('chef', 34)}</div>${RIC.err ? esc(RIC.err) : 'Carico le ricette…'}</div>`;
   const inv = invIndex(h);
   const filters = [['ho', 'Con quello che ho'], ['tutte', 'Tutte'], ...RTYPES.map((t) => [t, t]), ['mie', 'Le mie']];
@@ -1026,6 +1027,7 @@ function openRecipe(h, id) {
         <div class="actions"><button class="btn primary grow" id="r-add" ${n ? '' : 'disabled'}>${icon('cart', 18)} ${n ? `Metti in lista ${n} ${n === 1 ? 'ingrediente' : 'ingredienti'}` : 'Hai già tutto'}</button></div>
         <div class="section-title"><span>Procedimento</span></div>
         <ol class="steps">${r.s.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        ${r.src ? `<p class="small muted">Fonte: <a href="${esc(r.src)}" target="_blank" rel="noopener">${esc(r.src.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a></p>` : ''}
         ${r.own ? `<div class="actions"><button class="btn soft grow" id="r-edit">${icon('pencil', 16)} Modifica</button><button class="btn danger" id="r-del">Elimina</button></div>` : ''}`;
       $$('[data-k]', m).forEach((c) => (c.onchange = () => { sel[c.dataset.k] = c.checked; draw(); }));
       $$('[data-pp]', m).forEach((b) => (b.onclick = () => { people = Math.max(1, Math.min(20, people + +b.dataset.pp)); draw(); }));
@@ -1063,23 +1065,10 @@ function addRecipeToList(h, r, sel, f) {
   toast(`🛒 ${n} ${n === 1 ? 'ingrediente' : 'ingredienti'} in “${l.name}”`, 'Vai alla lista', () => { ui.tab = 'list'; window.scrollTo(0, 0); render(); });
 }
 
-// "200 g spaghetti", "2 uova", "sale q.b."
-function parseIngLine(line) {
-  let s = line.trim().replace(/\s+q\.?\s*b\.?$/i, '').trim();
-  if (!s) return null;
-  const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|cl|l|cucchiai|cucchiaio|cucchiaini|cucchiaino|spicchi|spicchio|fette|fetta|bustine|bustina|scatole|scatola|vasetti|vasetto|foglie|pz)?\.?\s+(?:di\s+|d')?(.+)$/i);
-  if (!m) return [s.toLowerCase(), null, ''];
-  let u = (m[2] || '').toLowerCase();
-  let q = parseNum(m[1], 1);
-  if (u === 'gr') u = 'g';
-  if (u === 'cl') { u = 'ml'; q *= 10; }
-  if (u === 'pz') u = '';
-  return [m[3].trim().toLowerCase(), q, u];
-}
-function recipeForm(h, r) {
-  const o = r ? { ...r } : { id: uid(), n: '', t: 'Primi', min: 30, p: 4, i: [], s: [] };
+function recipeForm(h, r, pre) {
+  const o = r ? { ...r } : { id: uid(), n: '', t: 'Primi', min: 30, p: 4, i: [], s: [], ...(pre || {}) };
   const ingText = o.i.map(([n, q, u]) => (q == null ? n : `${fmtQty(q)}${u ? ' ' + u : ''} ${n}`)).join('\n');
-  modal(`<h2><span>${r ? 'Modifica ricetta' : 'Nuova ricetta'}</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+  modal(`<h2><span>${r ? 'Modifica ricetta' : pre ? 'Controlla la ricetta' : 'Nuova ricetta'}</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
     <div class="field"><label for="rf-n">Nome</label><input id="rf-n" value="${esc(o.n)}" placeholder="es. Pasta della nonna"></div>
     <div class="two">
       <div class="field"><label for="rf-t">Tipo</label><select id="rf-t">${RTYPES.map((t) => `<option ${t === o.t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -1098,7 +1087,7 @@ function recipeForm(h, r) {
       o.t = $('#rf-t', m).value;
       o.p = Math.max(1, parseNum($('#rf-p', m).value, 4));
       o.min = Math.max(1, parseNum($('#rf-min', m).value, 30));
-      o.i = $('#rf-i', m).value.split('\n').map(parseIngLine).filter(Boolean);
+      o.i = $('#rf-i', m).value.split('\n').map(parseIngAny).filter(Boolean);
       o.s = $('#rf-s', m).value.split('\n').map((x) => x.trim()).filter(Boolean);
       if (!o.i.length) { toast('Aggiungi almeno un ingrediente'); return; }
       delete o.own;
@@ -1108,6 +1097,149 @@ function recipeForm(h, r) {
     };
   });
 }
+
+// ---------------------------------------------------------------- importazione ricette
+const UNITS = { g: 'g', gr: 'g', grammi: 'g', grammo: 'g', kg: 'kg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', lt: 'l', litro: 'l', litri: 'l',
+  cucchiai: 'cucchiai', cucchiaio: 'cucchiaio', cucchiaini: 'cucchiaini', cucchiaino: 'cucchiaino', spicchi: 'spicchi', spicchio: 'spicchio',
+  fette: 'fette', fetta: 'fetta', bustine: 'bustine', bustina: 'bustina', scatole: 'scatole', scatola: 'scatola', vasetti: 'vasetti', vasetto: 'vasetto',
+  foglie: 'foglie', foglia: 'foglia', pz: '', pezzi: '', pezzo: '', rametti: 'rametti', rametto: 'rametto', mazzetto: 'mazzetto', bicchiere: 'bicchiere',
+  bicchieri: 'bicchieri', tazza: 'tazza', tazze: 'tazze', pizzico: 'pizzico', coste: 'coste', costa: 'costa', confezione: 'confezione', confezioni: 'confezioni' };
+const UNIT_RE = Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|');
+const numOf = (s) => {
+  s = String(s).replace(',', '.').replace('½', '0.5').replace('¼', '0.25').replace('¾', '0.75');
+  const f = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+  return f ? +f[1] / +f[2] : parseFloat(s);
+};
+// Capisce "200 g farina", "2 uova", "Farina 00 200 g", "Pecorino romano DOP 50 g", "Sale q.b."
+function parseIngAny(line) {
+  let s = String(line || '').replace(/^[\s•·*\-–—]+/, '').replace(/\s+/g, ' ').trim();
+  if (!s || s.length > 120) return null;
+  const qb = /\bq\.?\s*b\.?|quanto basta|a piacere|q\.b$/i.test(s);
+  s = s.replace(/\bq\.?\s*b\.?|quanto basta|a piacere/ig, '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').replace(/[,;:.]+$/, '').trim();
+  const N = '(\\d+(?:[.,]\\d+)?(?:\\s*\\/\\s*\\d+)?|½|¼|¾)';
+  let q = null, u = '', name = s, m;
+  if ((m = s.match(new RegExp(`^${N}\\s*(${UNIT_RE})?\\.?\\s+(?:di\\s+|d')?(.+)$`, 'i')))) { q = numOf(m[1]); u = (m[2] || '').toLowerCase(); name = m[3]; }
+  else if ((m = s.match(new RegExp(`^(.+?)\\s+${N}\\s*(${UNIT_RE})?\\.?$`, 'i')))) { name = m[1]; q = numOf(m[2]); u = (m[3] || '').toLowerCase(); }
+  u = UNITS[u] ?? u;
+  if (u === 'cl') { u = 'ml'; q *= 10; } else if (u === 'dl') { u = 'ml'; q *= 100; }
+  name = cleanIngName(name);
+  if (!name || /^\d/.test(name) && name.length < 4) return null;
+  return [name, qb || !Number.isFinite(q) ? null : +q.toFixed(2), qb ? '' : u];
+}
+// toglie le parole che non servono a riconoscere l'ingrediente in dispensa: "Pecorino romano DOP" -> "pecorino"
+const ING_EXTRA = new Set(['dop', 'igp', 'stg', 'bio', 'biologico', 'fino', 'fine', 'grosso', 'nero', 'intero', 'intera', 'scremato', 'parzialmente',
+  'extravergine', 'extra', 'vergine', 'romano', 'reggiano', 'padano', 'campana', '00', '0', 'medie', 'medi', 'media', 'grandi', 'grande', 'freschi', 'fresche', 'fresco', 'fresca', 'tipo']);
+const ING_SYN = { tuorli: 'uova', tuorlo: 'uova', albumi: 'uova', albume: 'uova', uovo: 'uova', 'olio di oliva': 'olio', "olio d'oliva": 'olio', 'olio evo': 'olio' };
+function cleanIngName(name) {
+  let n = String(name).toLowerCase().replace(/^(di|d')\s*/i, '').replace(/[,;:.]+$/, '').trim();
+  const words = n.split(/\s+/);
+  const kept = words.filter((w, k) => k === 0 || !ING_EXTRA.has(w.replace(/[^a-zà-ù0-9]/g, '')));
+  n = kept.join(' ').replace(/\s+(d'|di)\s*oliva$/, '').trim();
+  return ING_SYN[n] || ING_SYN[kept[0]] || n;
+}
+function guessType(text) {
+  const t = fold(text);
+  const rules = [['Dolci', /dolc|torta|biscott|crostat|tiramisu|budino|ciambell|muffin|dessert|gelat|crem[ae] pasticc/], ['Zuppe', /zupp|minestr|vellutat|brodo|passato/],
+    ['Contorni', /contorn/], ['Antipasti', /antipast|bruschett|stuzzich/], ['Colazione', /colazion|pancake/], ['Piatti unici', /piatt[oi] unic|pizza|focacc|torta salata|lievitat/],
+    ['Primi', /prim[oi]|pasta|spaghett|risott|gnocch|lasagn|tagliatell|penne|riso\b/], ['Secondi', /second[oi]|pollo|carne|pesce|manzo|maiale|polpett|frittat/]];
+  return (rules.find(([, re]) => re.test(t)) || ['Secondi'])[0];
+}
+// Dal testo incollato: titolo, persone, ingredienti, procedimento
+function parseRecipeText(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const out = { n: '', p: 4, min: 30, i: [], s: [], t: '' };
+  let mode = '';
+  for (const raw of lines) {
+    const l = raw.replace(/^#+\s*/, '');
+    const pm = l.length < 50 && (l.match(/\b(?:per|dosi per)\s*(\d+)\s*(?:persone|porzioni|pers)\b/i) || l.match(/^(?:dosi|porzioni|persone)\s*:?\s*(?:per\s*)?(\d+)/i));
+    if (/^ingredienti\b/i.test(l)) { mode = 'i'; if (pm) out.p = +pm[1]; continue; }
+    if (/^(procedimento|preparazione|istruzioni|come (si )?prepar|metodo|passaggi)\b/i.test(l)) { mode = 's'; continue; }
+    if (pm && l.length < 40) { out.p = +pm[1]; continue; }
+    const tm = l.match(/^(?:tempo|preparazione|cottura)[^0-9]*(\d+)\s*(min|ore|h)/i);
+    if (tm && l.length < 50) { out.min = +tm[1] * (/ore|h/i.test(tm[2]) ? 60 : 1); continue; }
+    if (!out.n && !mode) { out.n = l.replace(/[.:]+$/, ''); continue; }
+    const looksIng = l.length <= 70 && (/^[\s•·*\-–—]*(\d|½|¼)/.test(l) || new RegExp(`\\d\\s*(${UNIT_RE})\\.?$`, 'i').test(l) || /q\.?\s*b\.?$/i.test(l));
+    if (mode === 'i' || (!mode && looksIng)) {
+      const ing = parseIngAny(l);
+      if (ing && (mode === 'i' || looksIng)) { out.i.push(ing); continue; }
+      if (mode === 'i' && l.length > 70) mode = 's'; else continue;
+    }
+    out.s.push(l.replace(/^(\d+[.)]|passo\s*\d+[:.]?|step\s*\d+[:.]?)\s*/i, ''));
+  }
+  out.t = guessType(`${out.n} ${out.i.map((x) => x[0]).join(' ')}`);
+  return out;
+}
+
+function importModal(h) {
+  modal(`<h2><span>Importa una ricetta</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="field"><label for="imp-url">Dal link di un sito di ricette</label>
+      <div class="add-row" style="margin:0"><input id="imp-url" type="url" inputmode="url" placeholder="https://…" autocomplete="off"><button class="btn primary" id="imp-go">Importa</button></div>
+      <div class="hint">${h.sync ? 'GitHub legge la pagina per te: ci vuole circa un minuto. Puoi chiudere questa finestra, la ricetta arriva da sola.' : 'Per importare dai link la casa dev’essere collegata a GitHub (⚙️ della casa).'}</div></div>
+    <div class="field" style="margin-top:18px"><label for="imp-text">Oppure incolla il testo della ricetta</label>
+      <textarea id="imp-text" rows="8" placeholder="Pasta alla carbonara&#10;Ingredienti per 4 persone&#10;Spaghetti 320 g&#10;Guanciale 150 g&#10;…&#10;Preparazione&#10;…"></textarea>
+      <div class="hint">Copia titolo, ingredienti e procedimento da un sito, un messaggio o un PDF: ti mostro la ricetta da controllare prima di salvarla.</div></div>
+    <div class="actions"><button class="btn dark grow" id="imp-parse">Leggi il testo</button></div>`, (m) => {
+    $('#imp-parse', m).onclick = () => {
+      const r = parseRecipeText($('#imp-text', m).value);
+      if (!r.i.length) { toast('Non trovo gli ingredienti: controlla di aver incollato anche quelli'); return; }
+      closeModal();
+      recipeForm(h, null, r);
+    };
+    $('#imp-go', m).onclick = () => {
+      const url = $('#imp-url', m).value.trim();
+      if (!/^https?:\/\/\S+\.\S+/.test(url)) { toast('Incolla un link valido'); return; }
+      if (!h.sync) { toast('Collega prima la casa a GitHub'); return; }
+      closeModal();
+      requestImport(h, url);
+    };
+  });
+}
+
+// --- importazione dal link: l'app lascia una richiesta nel repository dei dati,
+// --- il workflow "Importa ricetta" lì dentro legge la pagina e scrive il risultato.
+S.imports ||= [];
+async function requestImport(h, url) {
+  const id = uid();
+  try {
+    await ghPut(h.sync, `richieste/${id}.json`, utf8ToB64(JSON.stringify({ id, url, house: h.id, at: new Date().toISOString() })), undefined, 'Richiesta importazione ricetta');
+  } catch (e) { toast(`Non riesco a inviare la richiesta: ${e.message}`); return; }
+  S.imports.push({ id, houseId: h.id, url, at: now() });
+  save();
+  toast('Importazione avviata: la ricetta arriva tra circa un minuto');
+  pollImports();
+}
+let importTimer = null;
+function pollImports() {
+  clearTimeout(importTimer);
+  if (!S.imports.length) return;
+  importTimer = setTimeout(async () => {
+    for (const job of [...S.imports]) {
+      const h = S.houses[job.houseId];
+      if (!h || !h.sync) { S.imports = S.imports.filter((j) => j !== job); continue; }
+      const path = `houses/${h.id}/importate/${job.id}.json`;
+      let f;
+      try { f = await ghGetFile(h.sync, path); } catch { continue; }
+      if (!f) {
+        if (now() - job.at > 10 * 60e3) { S.imports = S.imports.filter((j) => j !== job); toast('L’importazione della ricetta non è arrivata: riprova più tardi'); }
+        continue;
+      }
+      S.imports = S.imports.filter((j) => j !== job);
+      try { await gh(h.sync, 'DELETE', path, { message: 'Ricetta importata', sha: f.sha, branch: h.sync.branch || 'main' }); } catch { /* resta lì, nessun danno */ }
+      const res = JSON.parse(b64ToUtf8(f.content));
+      if (!res.ok) { toast(`Non sono riuscito a leggere la ricetta: ${res.error || 'pagina non supportata'}. Prova a incollarne il testo.`); continue; }
+      const r = res.recipe;
+      const o = {
+        id: uid(), n: r.n || 'Ricetta importata', t: r.t || guessType(`${r.n} ${r.cat || ''}`), p: r.p || 4, min: r.min || 30,
+        i: (r.ing || []).map(parseIngAny).filter(Boolean), s: (r.s || []).map((t) => t.replace(/(?:\s\d{1,2}){1,6}\s+([.!?])$/, '$1')).filter(Boolean), src: job.url, created: now(),
+      };
+      put(h, 'recipes', o);
+      toast(`📖 Ricetta importata: ${o.n}`, 'Apri', () => { if (ui.houseId !== h.id) openHouse(h.id); ui.tab = 'ric'; render(); openRecipe(h, o.id); });
+    }
+    save();
+    pollImports();
+  }, 9000);
+}
+setTimeout(pollImports, 1500);
 
 function confetti() {
   const box = document.createElement('div');
@@ -1603,6 +1735,7 @@ document.addEventListener('click', (e) => {
     case 'ric-filter': ui.rf = b.dataset.f; return render();
     case 'open-recipe': return openRecipe(h, id);
     case 'new-recipe': return recipeForm(h, null);
+    case 'import-recipe': return importModal(h);
     case 'off-store': ui.ost = b.dataset.st; ui.omax = 40; return render();
     case 'off-more': ui.omax += 60; return render();
     case 'off-add': return addOffer(h, id);

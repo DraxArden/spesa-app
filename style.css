@@ -217,7 +217,7 @@ button.thumb-btn { border-radius: 14px; flex: none; }
 .video-wrap .torch { position: absolute; right: 10px; top: 10px; background: rgba(0,0,0,.45); }
 .video-wrap .torch.on { background: var(--sun); color: var(--ink); }
 .scanrow { cursor: default; animation: slidein .3s; }
-#sman .btn { width: auto; padding: 0 16px; }
+#sman .btn, #imp-go { width: auto; padding: 0 16px; }
 .scanrow .sname { padding: 6px 8px; border-radius: 10px; font-size: 16px; border-width: 1.5px; }
 
 /* Ricette */

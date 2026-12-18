@@ -12,6 +12,9 @@ Web app per gestire la spesa di casa, da installare sul telefono come un'app nor
 - **Ricette**: oltre 60 ricette di casa italiane confrontate con quello che hai in inventario (prima quelle che usano
   cose in scadenza), ricerca per nome o ingrediente, porzioni regolabili e un tocco per mettere in lista gli ingredienti
   mancanti. Puoi aggiungere le tue ricette, che si sincronizzano con tutta la casa.
+- **Importare ricette**: incolla il testo di una ricetta (da un sito, un messaggio, un PDF) oppure il **link** di un sito di
+  ricette. Per i link serve il workflow `importa-ricetta` nel repository dei dati (vedi sotto): GitHub legge la pagina e in
+  circa un minuto la ricetta arriva nell'app.
 - **Prodotti con foto**: fotografi i prodotti che comprate di solito, così chi va a fare la spesa prende quello giusto.
 - **Condivisione con QR code**: chi crea la casa mostra un QR, l'altro lo inquadra dall'app (o con la fotocamera
   del telefono) ed entra nella casa. Da lì in poi tutti vedono le stesse liste, lo stesso inventario e le stesse foto.
@@ -65,6 +68,15 @@ e uno **privato** per i dati.
 - In alternativa *Copia link* / *Invia* e mandalo su WhatsApp.
 
 Chi si unisce non deve configurare nulla e non ha bisogno di un account GitHub.
+
+## Importare ricette dai link
+
+Il telefono non può leggere da solo le pagine degli altri siti, quindi lo fa GitHub: l'app scrive una piccola richiesta
+nella cartella `richieste/` del repository dei dati, il workflow **Importa ricetta** (file `.github/workflows/importa-ricetta.yml`
+e `scripts/importa-ricetta.mjs` nel repository dei dati) apre la pagina, ne legge la ricetta e scrive il risultato in
+`houses/<casa>/importate/`, da dove l'app lo prende e lo cancella. Funziona con i siti che pubblicano i dati della ricetta
+in forma strutturata (schema.org), cioè quasi tutti i grandi siti di ricette. Ogni importazione usa circa un minuto dei
+minuti gratuiti di GitHub Actions per i repository privati (2000 al mese con un account gratuito).
 
 ## Domande frequenti
 
