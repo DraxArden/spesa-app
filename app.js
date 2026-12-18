@@ -961,6 +961,13 @@ const fmtIngQty = (q, u, f) => {
 const AREE = { Asia: ['Cina', 'Giappone', 'Thailandia', 'India', 'Corea', 'Vietnam', 'Indonesia'], Americhe: ['Messico', 'Stati Uniti', 'Brasile', 'Perù'],
   Europa: ['Spagna', 'Francia', 'Grecia', 'Ungheria', 'Regno Unito'], 'Africa e Medio Oriente': ['Medio Oriente', 'Turchia', 'Marocco'] };
 const areaOf = (c) => Object.keys(AREE).find((a) => AREE[a].includes(c)) || 'Altri paesi';
+// Nei passaggi "{uova}" diventa la quantità di quell'ingrediente per le persone scelte, es. "4" o "320 g"
+function stepHtml(r, text, f) {
+  return esc(text).replace(/\{([^}]+)\}/g, (m, name) => {
+    const row = r.i.find(([ing]) => altsOf(ing).some((a) => norm(a) === norm(name)));
+    return row && row[1] != null ? `<b>${esc(fmtIngQty(row[1], row[2], f))}</b>` : esc(name);
+  });
+}
 const RTYPES = ['Primi', 'Secondi', 'Contorni', 'Zuppe', 'Piatti unici', 'Antipasti', 'Dolci', 'Colazione'];
 function viewRecipes(h) {
   loadRecipes();
@@ -1035,7 +1042,8 @@ function openRecipe(h, id) {
         <div class="actions"><button class="btn primary grow" id="r-add" ${n ? '' : 'disabled'}>${icon('cart', 18)} ${n ? `Metti in lista ${n} ${n === 1 ? 'ingrediente' : 'ingredienti'}` : 'Hai già tutto'}</button></div>
         <a class="btn yt" href="${ytUrl(`ricetta ${r.n}`)}" target="_blank" rel="noopener">${icon('play', 18, 2.4)} Guarda come si fa su YouTube</a>
         <div class="section-title"><span>Procedimento</span></div>
-        <ol class="steps">${r.s.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        <ol class="steps">${r.s.map((s) => `<li>${stepHtml(r, s, f)}</li>`).join('')}</ol>
+        ${f !== 1 ? `<p class="small muted">Quantità ricalcolate per ${people} persone.</p>` : ''}
         ${r.src ? `<p class="small muted">Fonte: <a href="${esc(r.src)}" target="_blank" rel="noopener">${esc(r.src.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a></p>` : ''}
         ${r.own ? `<div class="actions"><button class="btn soft grow" id="r-edit">${icon('pencil', 16)} Modifica</button><button class="btn danger" id="r-del">Elimina</button></div>` : ''}`;
       $$('[data-k]', m).forEach((c) => (c.onchange = () => { sel[c.dataset.k] = c.checked; draw(); }));
