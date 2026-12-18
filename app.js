@@ -11,7 +11,7 @@ const norm = (s) => String(s || '').trim().toLowerCase();
 const fmtQty = (q) => (q == null || q === '' ? '' : String(+(+q).toFixed(2)).replace('.', ','));
 const parseNum = (v, d = 0) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : d; };
 
-const COLS = ['lists', 'items', 'inventory', 'products', 'codes'];
+const COLS = ['lists', 'items', 'inventory', 'products', 'codes', 'recipes'];
 const LOCATIONS = ['Frigo', 'Freezer', 'Dispensa', 'Bagno', 'Pulizia', 'Altro'];
 const HOUSE_EMOJI = ['🏠', '🏡', '🏘️', '🏖️', '🏔️', '🏢'];
 
@@ -23,7 +23,7 @@ try { S = JSON.parse(localStorage.getItem(LS_KEY)) || fresh(); } catch { S = fre
 S.settings ||= { repo: '', token: '', branch: 'main' };
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
 
-const ui = { view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40 };
+const ui = { view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40, rq: '', rf: 'ho' };
 
 const live = (h, col) => Object.values(h[col] || {}).filter((o) => !o.del);
 const byName = (a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' });
@@ -160,7 +160,7 @@ async function testConnection(sync) {
 const canon = (v) => Array.isArray(v) ? `[${v.map(canon).join(',')}]`
   : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',')}}`
   : JSON.stringify(v);
-const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', color: h.color || '', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {}, codes: h.codes || {} });
+const serialize = (h) => ({ v: 1, id: h.id, name: h.name, nameAt: h.nameAt || 0, emoji: h.emoji || '🏠', color: h.color || '', lists: h.lists || {}, items: h.items || {}, inventory: h.inventory || {}, products: h.products || {}, codes: h.codes || {}, recipes: h.recipes || {} });
 
 function mergeInto(h, d) {
   let diff = false;
@@ -306,6 +306,8 @@ const IC = {
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
   box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+  chef: '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M2 11h20M9 4c-.7.8-.7 1.7 0 2.5M13 4c-.7.8-.7 1.7 0 2.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   barcode: '<path d="M4 6v12M7 6v12M10 6v12M14 6v12M16 6v12M20 6v12"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -404,6 +406,13 @@ function viewHouse() {
     const out = all.filter((i) => !(i.qty > 0)).length;
     title = 'In casa';
     sub = [`${all.length} prodotti`, soon && `${soon} in scadenza`, out && `${out} finiti`].filter(Boolean).join(' · ');
+  } else if (ui.tab === 'ric') {
+    title = 'Ricette';
+    if (RIC.list) {
+      const inv = invIndex(h);
+      const ok = allRecipes(h).filter((r) => !recipeMatch(inv, r).missing.length).length;
+      sub = inv.length ? (ok ? `${ok} ${ok === 1 ? 'puoi farla' : 'puoi farle'} con quello che hai` : 'Scopri cosa ti manca') : `${allRecipes(h).length} ricette di casa`;
+    } else sub = 'Carico le ricette…';
   } else if (ui.tab === 'off') {
     title = 'Offerte';
     sub = OFF.data ? `${OFF.data.offerte.length} offerte · aggiornate ${fmtAgg(OFF.data.aggiornato)}` : OFF.err ? 'Offerte non disponibili' : 'Carico le offerte…';
@@ -413,8 +422,8 @@ function viewHouse() {
     sub = n ? `${n} prodotti con foto` : 'Il catalogo di casa';
   }
   const toBuy = live(h, 'items').filter((i) => !i.done && i.listId === currentList(h)?.id).length;
-  const tabs = [['list', 'list', 'Lista', toBuy], ['inv', 'home', 'In casa'], ['off', 'tag', 'Offerte'], ['prod', 'camera', 'Prodotti']];
-  const body = ui.tab === 'list' ? viewList(h) : ui.tab === 'inv' ? viewInv(h) : ui.tab === 'off' ? viewOffers(h) : viewProd(h);
+  const tabs = [['list', 'list', 'Lista', toBuy], ['inv', 'home', 'In casa'], ['ric', 'chef', 'Ricette'], ['off', 'tag', 'Offerte'], ['prod', 'camera', 'Prodotti']];
+  const body = ui.tab === 'list' ? viewList(h) : ui.tab === 'inv' ? viewInv(h) : ui.tab === 'off' ? viewOffers(h) : ui.tab === 'ric' ? viewRecipes(h) : viewProd(h);
   return `
   <header class="hero">
     <div class="hero-top">
@@ -566,11 +575,11 @@ function matches(o, q, loose) {
   });
 }
 // per gli avvisi nella lista: la prima parola cercata deve stare all'inizio del nome dell'offerta
-function headMatch(o, q) {
+function headMatch(o, q, n = 2) {
   const w = toks(q).find((x) => x.length >= 3 && !STOP.has(x));
   if (!w) return false;
   const st = w.length > 3 ? w.slice(0, -1) : w;
-  const head = toks(o.nome).filter((t) => t.length >= 3 && !/^\d/.test(t)).slice(0, 2);
+  const head = toks(o.nome).filter((t) => t.length >= 3 && !/^\d/.test(t)).slice(0, n);
   return head.some((t) => t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length)));
 }
 const liveOffers = () => { const today = new Date().toISOString().slice(0, 10); return (OFF.data?.offerte || []).filter((o) => !o.al || o.al >= today); };
@@ -882,6 +891,221 @@ function scanCodes() {
       }
       await new Promise((r) => setTimeout(r, 140));
     }
+  });
+}
+
+// ---------------------------------------------------------------- ricette
+// Raccolta in ricette.json + ricette personali della casa (collezione "recipes", sincronizzata).
+const RIC = { list: null, err: null, loading: null };
+function loadRecipes() {
+  if (RIC.list || RIC.loading) return;
+  RIC.loading = fetch('ricette.json').then((r) => r.json()).then((d) => { RIC.list = d.ricette; })
+    .catch(() => { RIC.err = 'Non riesco a caricare le ricette.'; })
+    .finally(() => { RIC.loading = null; if (ui.view === 'house' && ui.tab === 'ric') render(); });
+}
+const STAPLE = /^(sale|pepe|acqua|olio|olio per friggere|olio di semi)$/;
+const AROMA = /^(basilico|prezzemolo|origano|rosmarino|salvia|alloro|peperoncino|noce moscata|aglio|vino bianco|vino rosso|vino|aceto|zafferano|vanillina|cacao)/;
+const altsOf = (ing) => ing.split('|').map((x) => x.trim());
+// mostra l'alternativa solo se è davvero un'altra cosa: "Parmigiano o grana", non "Carne macinata o macinato"
+const ingLabel = (ing) => {
+  const [a, b] = altsOf(ing);
+  const same = b && toks(b).some((t) => toks(a).some((u) => u.slice(0, 5) === t.slice(0, 5)));
+  const s = b && !same ? `${a} o ${b}` : a;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+// un aroma (aglio, basilico…) pesa poco, tranne quando la ricetta lo segna come essenziale ("!")
+const isAroma = (row) => row[3] !== '!' && AROMA.test(altsOf(row[0])[0]);
+const ingFirst = (ing) => { const s = altsOf(ing)[0]; return s.charAt(0).toUpperCase() + s.slice(1); };
+const allRecipes = (h) => [...live(h, 'recipes').map((r) => ({ ...r, own: true })), ...(RIC.list || [])];
+
+function invIndex(h) {
+  return live(h, 'inventory').filter((i) => i.qty > 0).map((i) => ({ nome: i.name, marca: '', ref: i }));
+}
+function haveIng(inv, ing) {
+  for (const a of altsOf(ing)) {
+    // in casa conta la prima parola del nome: "Lasagne all'uovo" non vale come "uova"
+    const hit = inv.find((o) => matches(o, a, false) && headMatch(o, a, 1));
+    if (hit) return hit.ref;
+  }
+  return null;
+}
+const daysTo = (d) => (d ? Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5) : 99);
+function recipeMatch(inv, r) {
+  let tot = 0, got = 0;
+  const missing = [], have = [], expiring = [], extra = [];
+  for (const row of r.i) {
+    const ing = row[0];
+    const base = altsOf(ing)[0];
+    if (STAPLE.test(base)) continue;
+    const w = isAroma(row) ? 0.3 : 1;
+    const hit = haveIng(inv, ing);
+    tot += w;
+    if (hit) { got += w; have.push(ing); if (daysTo(hit.exp) <= 3) expiring.push(hit.name); }
+    else if (w === 1) missing.push(ing);
+    else extra.push(ing);
+  }
+  return { score: tot ? got / tot : 0, missing, have, expiring, extra };
+}
+const fmtIngQty = (q, u, f) => {
+  if (q == null) return 'q.b.';
+  let v = q * f;
+  if (u === 'g' && v >= 1000) return `${fmtQty(v / 1000)} kg`;
+  if (u === 'ml' && v >= 1000) return `${fmtQty(v / 1000)} l`;
+  v = ['g', 'ml'].includes(u) ? Math.round(v / 5) * 5 || v : (u === '' || /spicch|foglie|fette|cucchiai/.test(u) ? Math.max(1, Math.round(v * 2) / 2) : v);
+  return `${fmtQty(v)}${u ? ' ' + u : ''}`;
+};
+
+const RTYPES = ['Primi', 'Secondi', 'Contorni', 'Zuppe', 'Piatti unici', 'Antipasti', 'Dolci', 'Colazione'];
+function viewRecipes(h) {
+  loadRecipes();
+  const search = `<div class="add-row"><input id="ric-search" type="search" placeholder="Cerca una ricetta o un ingrediente…" value="${esc(ui.rq)}" data-input="rq" autocomplete="off" aria-label="Cerca ricette" enterkeyhint="search"><button class="btn dark" data-act="new-recipe" aria-label="Nuova ricetta">${icon('plus', 24, 3)}</button></div>`;
+  if (!RIC.list) return search + `<div class="empty"><div class="big">${icon('chef', 34)}</div>${RIC.err ? esc(RIC.err) : 'Carico le ricette…'}</div>`;
+  const inv = invIndex(h);
+  const filters = [['ho', 'Con quello che ho'], ['tutte', 'Tutte'], ...RTYPES.map((t) => [t, t]), ['mie', 'Le mie']];
+  if (!live(h, 'recipes').length) filters.pop();
+  const chips = `<div class="chips">${filters.map(([k, l]) => `<button class="chip ${ui.rf === k ? 'on' : ''}" data-act="ric-filter" data-f="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  const q = ui.rq.trim();
+  let list = allRecipes(h).map((r) => ({ r, m: recipeMatch(inv, r) }));
+  if (q) list = list.filter(({ r }) => matches({ nome: r.n, marca: r.i.map((x) => x[0].replace(/\|/g, ' ')).join(' ') }, q, true));
+  if (ui.rf === 'mie') list = list.filter(({ r }) => r.own);
+  else if (RTYPES.includes(ui.rf)) list = list.filter(({ r }) => r.t === ui.rf);
+  else if (ui.rf === 'ho' && !q) list = list.filter(({ m }) => m.score >= 0.5 && m.missing.length <= 2);
+  list.sort((a, b) => (b.m.expiring.length > 0) - (a.m.expiring.length > 0) || b.m.score - a.m.score || a.m.missing.length - b.m.missing.length || a.r.n.localeCompare(b.r.n, 'it'));
+  const intro = !inv.length && ui.rf === 'ho' && !q
+    ? `<div class="note info">Aggiungi in <b>In casa</b> cosa hai (anche con la scansione dei codici a barre): qui vedrai le ricette che puoi preparare. Intanto guarda <b>Tutte</b>.</div>` : '';
+  const card = ({ r, m }) => {
+    const ok = !m.missing.length;
+    return `<button class="rcard" data-act="open-recipe" data-id="${esc(r.id)}">
+      <span class="rtop"><span class="tag">${esc(r.t)}</span><span class="imeta">${icon('clock', 13, 2.4)} ${r.min} min · ${r.p} pers.</span>${r.own ? '<span class="tag ok">mia</span>' : ''}</span>
+      <span class="rname">${esc(r.n)}</span>
+      <span class="rbar"><i style="width:${Math.round(m.score * 100)}%"></i></span>
+      <span class="imeta">${ok ? `<b class="okc">${icon('check', 14, 3)} ${m.extra.length ? 'Hai l’essenziale' : 'Hai tutto'}</b>${m.extra.length ? ` · manca ${esc(m.extra.slice(0, 2).map(ingFirst).join(', ').toLowerCase())}` : ''}` : `Mancano: ${esc(m.missing.slice(0, 3).map(ingFirst).join(', ').toLowerCase())}${m.missing.length > 3 ? ` e altri ${m.missing.length - 3}` : ''}`}</span>
+      ${m.expiring.length ? `<span class="tag warn">usa ${esc(m.expiring.slice(0, 2).join(', ').toLowerCase())}: scade presto</span>` : ''}
+    </button>`;
+  };
+  return search + chips + intro + (list.length
+    ? `<div class="rgrid">${list.map(card).join('')}</div>`
+    : `<div class="empty"><div class="big">${icon('chef', 34)}</div>${q ? `Nessuna ricetta per “${esc(q)}”.` : ui.rf === 'ho' && inv.length ? 'Con quello che hai in casa non trovo ricette complete.<br>Guarda in <b>Tutte</b>: ti dico cosa manca.' : 'Nessuna ricetta.'}</div>`)
+    + `<p class="center muted small">Tocca una ricetta per vedere ingredienti e procedimento e mettere in lista quello che manca.</p>`;
+}
+
+function openRecipe(h, id) {
+  const r = allRecipes(h).find((x) => x.id === id);
+  if (!r) return;
+  const inv = invIndex(h);
+  let people = r.p;
+  const sel = {};
+  r.i.forEach((row, k) => {
+    const base = altsOf(row[0])[0];
+    sel[k] = !haveIng(inv, row[0]) && !STAPLE.test(base) && !isAroma(row);
+  });
+  modal(`<h2><span>${esc(r.n)}</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2><div id="rbody"></div>`, (m) => {
+    const draw = () => {
+      const f = people / r.p;
+      const offers = OFF.data ? liveOffers() : [];
+      const rows = r.i.map(([ing, q, u, ess], k) => {
+        const hit = haveIng(inv, ing);
+        const base = altsOf(ing)[0];
+        const staple = STAPLE.test(base);
+        const off = !hit && !staple && offers.length ? altsOf(ing).flatMap((a) => offers.filter((o) => matches(o, a, false) && headMatch(o, a))) : [];
+        const best = off.length ? off.reduce((a, b) => (a.prezzo <= b.prezzo ? a : b)) : null;
+        return `<label class="ring ${hit ? 'have' : ''}">
+          <input type="checkbox" data-k="${k}" ${sel[k] ? 'checked' : ''} ${hit ? 'disabled' : ''} aria-label="Metti in lista ${esc(ingLabel(ing))}">
+          <span class="main"><span class="iname" style="display:block">${esc(ingLabel(ing))}</span>
+            <span class="imeta">${hit ? `<span class="tag ok">${icon('check', 12, 3)} in casa</span>` : staple ? '<span class="tag">dispensa</span>' : isAroma([ing, q, u, ess]) ? '<span class="tag">manca · facoltativo</span>' : '<span class="tag danger">manca</span>'}
+            ${best ? `<span class="tag warn">${icon('tag', 12, 2.4)} ${esc(NEGOZI[best.negozio]?.[0] || '')} ${euro(best.prezzo)}</span>` : ''}</span></span>
+          <span class="iqty">${esc(fmtIngQty(q, u, f))}</span>
+        </label>`;
+      }).join('');
+      const n = Object.values(sel).filter(Boolean).length;
+      $('#rbody', m).innerHTML = `
+        <div class="rmeta"><span class="tag">${esc(r.t)}</span><span class="imeta">${icon('clock', 14, 2.4)} ${r.min} minuti</span>
+          <span class="stepper" style="margin-left:auto"><button data-pp="-1" aria-label="Meno persone">−</button><span class="q">${people}</span><button data-pp="1" aria-label="Più persone">+</button></span><span class="imeta">persone</span></div>
+        <div class="section-title"><span>Ingredienti</span><span class="small">spunta cosa mettere in lista</span></div>
+        <div class="rings">${rows}</div>
+        <div class="actions"><button class="btn primary grow" id="r-add" ${n ? '' : 'disabled'}>${icon('cart', 18)} ${n ? `Metti in lista ${n} ${n === 1 ? 'ingrediente' : 'ingredienti'}` : 'Hai già tutto'}</button></div>
+        <div class="section-title"><span>Procedimento</span></div>
+        <ol class="steps">${r.s.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        ${r.own ? `<div class="actions"><button class="btn soft grow" id="r-edit">${icon('pencil', 16)} Modifica</button><button class="btn danger" id="r-del">Elimina</button></div>` : ''}`;
+      $$('[data-k]', m).forEach((c) => (c.onchange = () => { sel[c.dataset.k] = c.checked; draw(); }));
+      $$('[data-pp]', m).forEach((b) => (b.onclick = () => { people = Math.max(1, Math.min(20, people + +b.dataset.pp)); draw(); }));
+      $('#r-add', m).onclick = () => { addRecipeToList(h, r, sel, people / r.p); closeModal(); };
+      if (r.own) {
+        $('#r-edit', m).onclick = () => { closeModal(); recipeForm(h, r); };
+        $('#r-del', m).onclick = () => { if (confirm(`Eliminare la ricetta “${r.n}”?`)) { closeModal(); del(h, 'recipes', r.id); } };
+      }
+    };
+    draw();
+  });
+}
+
+function addRecipeToList(h, r, sel, f) {
+  const l = currentList(h) || put(h, 'lists', { id: uid(), name: 'Spesa', created: now() });
+  const t = now();
+  let n = 0;
+  r.i.forEach(([ing, q, u], k) => {
+    if (!sel[k]) return;
+    const name = ingFirst(ing);
+    const ex = live(h, 'items').find((i) => i.listId === l.id && !i.done && altsOf(ing).some((a) => norm(i.name) === norm(a)));
+    if (ex) { if (!String(ex.note || '').includes(r.n)) ex.note = [ex.note, `per ${r.n}`].filter(Boolean).join(' · '); ex.at = t; n++; return; }
+    let qty = 1, unit = '';
+    if (q != null) {
+      const v = q * f;
+      if (u === 'g' || u === 'ml') { qty = Math.round(v / 10) * 10 || v; unit = u; }
+      else if (u === 'kg' || u === 'l') { qty = Math.round(v * 10) / 10; unit = u; }
+      else if (u === '') qty = Math.max(1, Math.ceil(v));
+    }
+    const id = uid();
+    h.items[id] = { id, listId: l.id, name, qty, unit, note: `per ${r.n}`, done: false, created: t, at: t, photo: null, productId: null };
+    n++;
+  });
+  changed(h);
+  toast(`🛒 ${n} ${n === 1 ? 'ingrediente' : 'ingredienti'} in “${l.name}”`, 'Vai alla lista', () => { ui.tab = 'list'; window.scrollTo(0, 0); render(); });
+}
+
+// "200 g spaghetti", "2 uova", "sale q.b."
+function parseIngLine(line) {
+  let s = line.trim().replace(/\s+q\.?\s*b\.?$/i, '').trim();
+  if (!s) return null;
+  const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|cl|l|cucchiai|cucchiaio|cucchiaini|cucchiaino|spicchi|spicchio|fette|fetta|bustine|bustina|scatole|scatola|vasetti|vasetto|foglie|pz)?\.?\s+(?:di\s+|d')?(.+)$/i);
+  if (!m) return [s.toLowerCase(), null, ''];
+  let u = (m[2] || '').toLowerCase();
+  let q = parseNum(m[1], 1);
+  if (u === 'gr') u = 'g';
+  if (u === 'cl') { u = 'ml'; q *= 10; }
+  if (u === 'pz') u = '';
+  return [m[3].trim().toLowerCase(), q, u];
+}
+function recipeForm(h, r) {
+  const o = r ? { ...r } : { id: uid(), n: '', t: 'Primi', min: 30, p: 4, i: [], s: [] };
+  const ingText = o.i.map(([n, q, u]) => (q == null ? n : `${fmtQty(q)}${u ? ' ' + u : ''} ${n}`)).join('\n');
+  modal(`<h2><span>${r ? 'Modifica ricetta' : 'Nuova ricetta'}</span><button class="icon-btn" data-close aria-label="Chiudi">✕</button></h2>
+    <div class="field"><label for="rf-n">Nome</label><input id="rf-n" value="${esc(o.n)}" placeholder="es. Pasta della nonna"></div>
+    <div class="two">
+      <div class="field"><label for="rf-t">Tipo</label><select id="rf-t">${RTYPES.map((t) => `<option ${t === o.t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label for="rf-p">Persone</label><input id="rf-p" inputmode="numeric" value="${o.p}"></div>
+      <div class="field"><label for="rf-min">Minuti</label><input id="rf-min" inputmode="numeric" value="${o.min}"></div>
+    </div>
+    <div class="field"><label for="rf-i">Ingredienti, uno per riga</label><textarea id="rf-i" rows="7" placeholder="320 g spaghetti&#10;4 uova&#10;150 g guanciale&#10;sale">${esc(ingText)}</textarea>
+      <div class="hint">Scrivi quantità e nome, come “200 g farina” o “2 uova”. Per gli ingredienti senza quantità scrivi solo il nome.</div></div>
+    <div class="field"><label for="rf-s">Procedimento, un passaggio per riga</label><textarea id="rf-s" rows="6">${esc(o.s.join('\n'))}</textarea></div>
+    <div class="actions"><button class="btn primary grow" id="rf-save">Salva ricetta</button></div>
+    <p class="muted small center">Le tue ricette si sincronizzano con tutta la casa.</p>`, (m) => {
+    setTimeout(() => !r && $('#rf-n', m).focus(), 50);
+    $('#rf-save', m).onclick = () => {
+      o.n = $('#rf-n', m).value.trim();
+      if (!o.n) { toast('Dai un nome alla ricetta'); return; }
+      o.t = $('#rf-t', m).value;
+      o.p = Math.max(1, parseNum($('#rf-p', m).value, 4));
+      o.min = Math.max(1, parseNum($('#rf-min', m).value, 30));
+      o.i = $('#rf-i', m).value.split('\n').map(parseIngLine).filter(Boolean);
+      o.s = $('#rf-s', m).value.split('\n').map((x) => x.trim()).filter(Boolean);
+      if (!o.i.length) { toast('Aggiungi almeno un ingrediente'); return; }
+      delete o.own;
+      put(h, 'recipes', o);
+      closeModal();
+      toast('Ricetta salvata');
+    };
   });
 }
 
@@ -1376,6 +1600,9 @@ document.addEventListener('click', (e) => {
     }
     case 'loc': ui.loc = b.dataset.loc; return render();
     case 'new-prod': return editForm('prod', null);
+    case 'ric-filter': ui.rf = b.dataset.f; return render();
+    case 'open-recipe': return openRecipe(h, id);
+    case 'new-recipe': return recipeForm(h, null);
     case 'off-store': ui.ost = b.dataset.st; ui.omax = 40; return render();
     case 'off-more': ui.omax += 60; return render();
     case 'off-add': return addOffer(h, id);

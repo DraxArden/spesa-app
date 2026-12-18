@@ -1,0 +1,261 @@
+{
+  "v": 1,
+  "nota": "Ricette di casa scritte per Spesa di Casa. Ingredienti: [nome (alternative separate da |), quantità per le persone indicate, unità]. Quantità null = quanto basta.",
+  "ricette": [
+    {"id":"aglio-olio","n":"Spaghetti aglio, olio e peperoncino","t":"Primi","min":15,"p":4,
+     "i":[["spaghetti|linguine|pasta lunga",320,"g"],["aglio",3,"spicchi","!"],["peperoncino",1,"","!"],["prezzemolo",null,""],["olio",6,"cucchiai"],["sale",null,""]],
+     "s":["Metti a bollire l'acqua salata e cuoci la pasta.","Nel frattempo scalda l'olio in una padella larga con l'aglio a fettine e il peperoncino, a fuoco basso: l'aglio deve appena dorarsi.","Scola la pasta al dente tenendo da parte un mestolo d'acqua di cottura.","Salta la pasta nella padella con un po' d'acqua di cottura finché il condimento si lega, poi aggiungi il prezzemolo tritato."]},
+
+    {"id":"pomodoro-basilico","n":"Spaghetti al pomodoro e basilico","t":"Primi","min":25,"p":4,
+     "i":[["spaghetti|pasta lunga|pasta",320,"g"],["passata di pomodoro|pomodori pelati",500,"g"],["aglio",1,"spicchio"],["basilico",null,""],["parmigiano|grana|formaggio grattugiato",40,"g"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Fai insaporire l'aglio nell'olio per un minuto, poi aggiungi la passata e un pizzico di sale.","Cuoci il sugo a fuoco medio per circa 15 minuti; togli l'aglio.","Cuoci la pasta in acqua salata, scolala al dente e mantecala nel sugo.","Servi con basilico fresco spezzettato e formaggio grattugiato."]},
+
+    {"id":"carbonara","n":"Pasta alla carbonara","t":"Primi","min":20,"p":4,
+     "i":[["spaghetti|rigatoni|pasta",320,"g"],["guanciale|pancetta",150,"g"],["uova",4,""],["pecorino|parmigiano",60,"g"],["pepe",null,""],["sale",null,""]],
+     "s":["Taglia il guanciale a listarelle e rosolalo in padella senza olio finché è croccante; spegni il fuoco.","In una ciotola sbatti i tuorli (puoi tenere un albume) con il pecorino e molto pepe.","Cuoci la pasta in acqua poco salata e scolala al dente, tenendo da parte un po' d'acqua.","A fuoco spento unisci pasta, guanciale e crema di uova, mescolando veloce con un goccio d'acqua di cottura finché diventa cremosa."]},
+
+    {"id":"amatriciana","n":"Pasta all'amatriciana","t":"Primi","min":30,"p":4,
+     "i":[["bucatini|spaghetti|rigatoni|pasta",320,"g"],["guanciale|pancetta",150,"g"],["pomodori pelati|passata di pomodoro",400,"g"],["pecorino",50,"g"],["peperoncino",1,""],["vino bianco",null,""],["sale",null,""]],
+     "s":["Rosola il guanciale a listarelle in padella con il peperoncino finché è dorato; sfuma con un goccio di vino bianco.","Togli metà del guanciale per tenerlo croccante, aggiungi i pomodori schiacciati e cuoci 15 minuti.","Cuoci la pasta al dente, saltala nel sugo e rimetti il guanciale.","Servi con abbondante pecorino."]},
+
+    {"id":"cacio-pepe","n":"Cacio e pepe","t":"Primi","min":15,"p":4,
+     "i":[["spaghetti|tonnarelli|pasta lunga",320,"g"],["pecorino",120,"g"],["pepe",null,""],["sale",null,""]],
+     "s":["Tosta il pepe macinato grosso in una padella asciutta per pochi secondi.","Cuoci la pasta in poca acqua poco salata, così resta ricca di amido.","In una ciotola mescola il pecorino grattugiato fine con un mestolo d'acqua di cottura tiepida fino a ottenere una crema.","Scola la pasta nella padella con il pepe, togli dal fuoco e unisci la crema di pecorino mescolando bene."]},
+
+    {"id":"pesto","n":"Trofie al pesto con patate e fagiolini","t":"Primi","min":25,"p":4,
+     "i":[["trofie|linguine|pasta",320,"g"],["pesto",150,"g"],["patate",1,""],["fagiolini",100,"g"],["parmigiano|grana",30,"g"],["sale",null,""]],
+     "s":["Sbuccia la patata e tagliala a dadini; spunta i fagiolini e tagliali a pezzetti.","Cuocili nell'acqua salata insieme alla pasta, mettendoli qualche minuto prima.","Scola tutto tenendo un po' d'acqua di cottura.","Condisci con il pesto allungato con un cucchiaio d'acqua di cottura e il formaggio grattugiato."]},
+
+    {"id":"arrabbiata","n":"Penne all'arrabbiata","t":"Primi","min":25,"p":4,
+     "i":[["penne|pasta corta|pasta",320,"g"],["passata di pomodoro|pomodori pelati",400,"g"],["aglio",2,"spicchi"],["peperoncino",2,""],["prezzemolo",null,""],["olio",4,"cucchiai"],["sale",null,""]],
+     "s":["Soffriggi aglio e peperoncino nell'olio a fuoco basso.","Aggiungi il pomodoro, sala e cuoci 15 minuti.","Cuoci le penne al dente e saltale nel sugo.","Completa con prezzemolo tritato."]},
+
+    {"id":"pasta-fagioli","n":"Pasta e fagioli","t":"Primi","min":40,"p":4,
+     "i":[["pasta mista|ditalini|pasta corta|pasta",200,"g"],["fagioli borlotti|fagioli",480,"g"],["passata di pomodoro",150,"g"],["cipolla",1,""],["carota",1,""],["sedano",1,"costa"],["rosmarino",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Trita cipolla, carota e sedano e falli appassire nell'olio.","Aggiungi i fagioli scolati, la passata, il rosmarino e circa un litro d'acqua; cuoci 15 minuti.","Frulla metà della minestra per renderla cremosa e rimettila nella pentola.","Aggiungi la pasta e cuocila nella minestra, allungando con acqua calda se serve. Servi con un filo d'olio."]},
+
+    {"id":"pasta-ceci","n":"Pasta e ceci","t":"Primi","min":35,"p":4,
+     "i":[["ditalini|pasta corta|pasta",200,"g"],["ceci",480,"g"],["aglio",1,"spicchio"],["rosmarino",null,""],["passata di pomodoro",100,"g"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Fai insaporire aglio e rosmarino nell'olio, poi togli l'aglio.","Aggiungi i ceci scolati, la passata e circa 800 ml d'acqua; cuoci 10 minuti.","Schiaccia o frulla una parte dei ceci.","Cuoci la pasta nella minestra, mescolando spesso. Pepe e olio a crudo per finire."]},
+
+    {"id":"pasta-zucchine","n":"Pasta con le zucchine","t":"Primi","min":25,"p":4,
+     "i":[["pasta",320,"g"],["zucchine",3,""],["cipolla",1,""],["parmigiano|grana",40,"g"],["basilico",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Affetta sottile la cipolla e le zucchine a rondelle.","Falle cuocere in padella con l'olio e un pizzico di sale finché sono morbide e dorate.","Cuoci la pasta al dente e saltala con le zucchine e un po' d'acqua di cottura.","Completa con formaggio grattugiato e basilico."]},
+
+    {"id":"pasta-tonno","n":"Spaghetti al tonno","t":"Primi","min":20,"p":4,
+     "i":[["spaghetti|pasta",320,"g"],["tonno",160,"g"],["passata di pomodoro",300,"g"],["aglio",1,"spicchio"],["prezzemolo",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Soffriggi l'aglio nell'olio e aggiungi la passata; cuoci 10 minuti.","Unisci il tonno sgocciolato e sbriciolato e scalda per 2 minuti.","Cuoci gli spaghetti al dente e saltali nel sugo.","Aggiungi prezzemolo tritato."]},
+
+    {"id":"lasagne","n":"Lasagne alla bolognese","t":"Primi","min":120,"p":6,
+     "i":[["lasagne|sfoglia per lasagne",250,"g"],["carne macinata|macinato",400,"g"],["passata di pomodoro",700,"g"],["latte",1,"l"],["burro",80,"g"],["farina",80,"g"],["parmigiano|grana",100,"g"],["cipolla",1,""],["carota",1,""],["sedano",1,"costa"],["noce moscata",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Ragù: trita cipolla, carota e sedano, falli appassire nell'olio, aggiungi la carne e rosolala; poi la passata. Cuoci almeno 1 ora a fuoco basso.","Besciamella: sciogli il burro, aggiungi la farina, poi il latte caldo poco alla volta mescolando; cuoci finché si addensa, con sale e noce moscata.","In una teglia alterna strati di besciamella, sfoglia, ragù e parmigiano, finendo con ragù, besciamella e parmigiano.","Cuoci in forno a 180 °C per 35–40 minuti e lascia riposare 10 minuti prima di tagliare."]},
+
+    {"id":"ragu","n":"Tagliatelle al ragù","t":"Primi","min":90,"p":4,
+     "i":[["tagliatelle|pappardelle|pasta",400,"g"],["carne macinata|macinato",400,"g"],["passata di pomodoro",500,"g"],["cipolla",1,""],["carota",1,""],["sedano",1,"costa"],["vino rosso|vino",null,""],["parmigiano|grana",40,"g"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Trita le verdure e falle appassire nell'olio.","Aggiungi la carne, rosolala bene e sfuma con un bicchiere di vino.","Unisci la passata, sala e cuoci coperto a fuoco basso per almeno un'ora, aggiungendo acqua se si asciuga.","Cuoci le tagliatelle, condiscile con il ragù e servi con il formaggio."]},
+
+    {"id":"risotto-zafferano","n":"Risotto allo zafferano","t":"Primi","min":30,"p":4,
+     "i":[["riso",320,"g"],["zafferano",1,"bustina","!"],["burro",50,"g"],["cipolla",1,""],["parmigiano|grana",60,"g"],["brodo|dado",1,"l"],["vino bianco",null,""],["sale",null,""]],
+     "s":["Tieni il brodo caldo sul fuoco.","Fai appassire la cipolla tritata con metà del burro, poi tosta il riso per 2 minuti e sfuma con il vino.","Aggiungi il brodo un mestolo alla volta, mescolando; a metà cottura sciogli lo zafferano in un po' di brodo e uniscilo.","A fine cottura togli dal fuoco e manteca con il burro rimasto e il parmigiano."]},
+
+    {"id":"risotto-funghi","n":"Risotto ai funghi","t":"Primi","min":35,"p":4,
+     "i":[["riso",320,"g"],["funghi|champignon",300,"g"],["cipolla",1,""],["burro",40,"g"],["parmigiano|grana",50,"g"],["brodo|dado",1,"l"],["vino bianco",null,""],["prezzemolo",null,""],["sale",null,""]],
+     "s":["Pulisci e affetta i funghi; saltali in padella con un po' di burro finché sono dorati.","In una pentola fai appassire la cipolla, tosta il riso e sfuma con il vino.","Cuoci aggiungendo brodo caldo poco alla volta; a metà unisci i funghi.","Manteca con burro e parmigiano, e completa con prezzemolo."]},
+
+    {"id":"risotto-zucca","n":"Risotto alla zucca","t":"Primi","min":35,"p":4,
+     "i":[["riso",320,"g"],["zucca",500,"g"],["cipolla",1,""],["burro",40,"g"],["parmigiano|grana",50,"g"],["brodo|dado",1,"l"],["sale",null,""]],
+     "s":["Taglia la zucca a dadini e falla cuocere con la cipolla e poco brodo finché è morbida.","Aggiungi il riso, tostalo un minuto e continua con il brodo caldo poco alla volta.","Mescola spesso: la zucca si sfalda e rende il risotto cremoso.","Manteca con burro e parmigiano."]},
+
+    {"id":"gnocchi-sorrentina","n":"Gnocchi alla sorrentina","t":"Primi","min":35,"p":4,
+     "i":[["gnocchi",800,"g"],["passata di pomodoro",500,"g"],["mozzarella",250,"g"],["parmigiano|grana",40,"g"],["basilico",null,""],["aglio",1,"spicchio"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Prepara un sugo semplice con aglio, olio e passata (15 minuti), poi aggiungi il basilico.","Cuoci gli gnocchi e scolali appena salgono a galla.","Condiscili con il sugo, mettili in una pirofila e copri con la mozzarella a dadini e il parmigiano.","Gratina in forno caldo a 220 °C per 10 minuti."]},
+
+    {"id":"pasta-forno","n":"Pasta al forno","t":"Primi","min":60,"p":6,
+     "i":[["rigatoni|penne|pasta corta|pasta",400,"g"],["passata di pomodoro",700,"g"],["carne macinata|macinato",300,"g"],["mozzarella|scamorza|provola",250,"g"],["parmigiano|grana",60,"g"],["cipolla",1,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Fai un sugo con cipolla, carne macinata e passata e cuocilo 20 minuti.","Cuoci la pasta molto al dente e condiscila con il sugo.","In una teglia alterna pasta, mozzarella a cubetti e parmigiano.","Cuoci a 200 °C per 20–25 minuti, finché la superficie è gratinata."]},
+
+    {"id":"vongole","n":"Spaghetti alle vongole","t":"Primi","min":30,"p":4,
+     "i":[["spaghetti|linguine",320,"g"],["vongole",1,"kg"],["aglio",2,"spicchi"],["prezzemolo",null,""],["vino bianco",null,""],["peperoncino",null,""],["olio",5,"cucchiai"],["sale",null,""]],
+     "s":["Lascia le vongole in acqua salata per un'ora perché rilascino la sabbia, poi sciacquale.","In una padella con olio, aglio e peperoncino falle aprire a fuoco vivo con un goccio di vino, coperte.","Togli i gusci se vuoi e filtra il liquido rilasciato.","Cuoci gli spaghetti molto al dente e finisci la cottura in padella con le vongole e il loro liquido; aggiungi prezzemolo."]},
+
+    {"id":"minestrone","n":"Minestrone di verdure","t":"Zuppe","min":60,"p":4,
+     "i":[["patate",2,""],["carote",2,""],["zucchine",2,""],["sedano",1,"costa"],["cipolla",1,""],["fagioli",240,"g"],["pasta corta|riso|pasta",120,"g"],["passata di pomodoro",100,"g"],["parmigiano|grana",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Taglia tutte le verdure a dadini.","Falle insaporire nell'olio per 5 minuti, poi copri con circa 1,5 litri d'acqua, aggiungi la passata e sala.","Cuoci a fuoco basso per 40 minuti; negli ultimi 10 aggiungi i fagioli.","Cuoci nel minestrone la pasta o il riso e servi con formaggio e olio a crudo."]},
+
+    {"id":"pasta-patate","n":"Pasta e patate","t":"Primi","min":40,"p":4,
+     "i":[["pasta mista|pasta corta|pasta",250,"g"],["patate",500,"g"],["cipolla",1,""],["carota",1,""],["sedano",1,"costa"],["provola|scamorza|mozzarella",100,"g"],["passata di pomodoro",100,"g"],["parmigiano|grana",40,"g"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Trita cipolla, carota e sedano e falli appassire nell'olio.","Aggiungi le patate a cubetti e la passata, copri d'acqua calda e cuoci 15 minuti.","Aggiungi la pasta e cuocila mescolando spesso, unendo acqua calda poco alla volta.","A fuoco spento manteca con il parmigiano e la provola a dadini."]},
+
+    {"id":"orecchiette-cime","n":"Orecchiette con le cime di rapa","t":"Primi","min":30,"p":4,
+     "i":[["orecchiette|pasta",320,"g"],["cime di rapa|broccoli",1,"kg"],["aglio",2,"spicchi"],["acciughe|alici",3,""],["peperoncino",null,""],["olio",5,"cucchiai"],["sale",null,""]],
+     "s":["Pulisci le cime tenendo foglie tenere e cimette.","Cuocile nell'acqua salata e dopo 5 minuti aggiungi le orecchiette.","Intanto in padella fai sciogliere le acciughe nell'olio con aglio e peperoncino.","Scola pasta e verdure e saltale nel condimento."]},
+
+    {"id":"frittata-zucchine","n":"Frittata di zucchine","t":"Secondi","min":25,"p":4,
+     "i":[["uova",6,""],["zucchine",2,""],["parmigiano|grana",40,"g"],["cipolla",1,""],["olio",3,"cucchiai"],["sale",null,""],["pepe",null,""]],
+     "s":["Affetta cipolla e zucchine e cuocile in padella con l'olio finché sono morbide.","Sbatti le uova con il formaggio, sale e pepe.","Versa le uova sulle zucchine e cuoci a fuoco basso, coperto, finché il sotto è dorato.","Gira la frittata aiutandoti con un piatto e cuoci l'altro lato per qualche minuto."]},
+
+    {"id":"frittata-patate","n":"Frittata di patate e cipolle","t":"Secondi","min":35,"p":4,
+     "i":[["uova",6,""],["patate",3,""],["cipolla",1,""],["olio",5,"cucchiai"],["sale",null,""]],
+     "s":["Affetta sottili patate e cipolla.","Cuocile in padella con l'olio a fuoco medio, coperte, finché le patate sono tenere.","Sbatti le uova con un pizzico di sale e uniscile alle patate.","Cuoci a fuoco basso, gira la frittata e finisci la cottura."]},
+
+    {"id":"cotolette-pollo","n":"Cotolette di pollo impanate","t":"Secondi","min":30,"p":4,
+     "i":[["petto di pollo|pollo",500,"g"],["uova",2,""],["pangrattato",150,"g"],["farina",null,""],["limone",1,""],["olio per friggere",null,""],["sale",null,""]],
+     "s":["Batti le fettine di pollo per renderle sottili e uniformi.","Passale nella farina, poi nell'uovo sbattuto con un pizzico di sale e infine nel pangrattato.","Friggile in olio caldo 3–4 minuti per lato finché sono dorate.","Scolale su carta assorbente e servile con spicchi di limone."]},
+
+    {"id":"pollo-limone","n":"Bocconcini di pollo al limone","t":"Secondi","min":25,"p":4,
+     "i":[["petto di pollo|pollo",600,"g"],["limone",2,""],["farina",30,"g"],["burro",30,"g"],["prezzemolo",null,""],["olio",2,"cucchiai"],["sale",null,""]],
+     "s":["Taglia il pollo a bocconcini e infarinalo leggermente.","Rosolalo in padella con olio e burro finché è dorato su tutti i lati.","Aggiungi il succo dei limoni e un po' d'acqua, sala e cuoci 5 minuti finché si forma una salsina.","Completa con prezzemolo e scorza di limone."]},
+
+    {"id":"pollo-patate","n":"Pollo arrosto con patate","t":"Secondi","min":75,"p":4,
+     "i":[["pollo|cosce di pollo",1.2,"kg"],["patate",800,"g"],["rosmarino",null,""],["aglio",3,"spicchi"],["olio",5,"cucchiai"],["sale",null,""],["pepe",null,""]],
+     "s":["Accendi il forno a 200 °C.","Metti in teglia il pollo a pezzi e le patate a spicchi con aglio, rosmarino, olio, sale e pepe; mescola bene.","Cuoci per circa un'ora, girando a metà, finché pollo e patate sono dorati.","Gli ultimi 5 minuti accendi il grill per una crosticina croccante."]},
+
+    {"id":"polpette-sugo","n":"Polpette al sugo","t":"Secondi","min":60,"p":4,
+     "i":[["carne macinata|macinato",500,"g"],["uova",1,""],["pane|pangrattato",80,"g"],["parmigiano|grana",50,"g"],["latte",100,"ml"],["passata di pomodoro",700,"g"],["cipolla",1,""],["prezzemolo",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Ammolla il pane nel latte e strizzalo.","Impasta la carne con pane, uovo, parmigiano, prezzemolo e sale; forma delle polpette.","Fai appassire la cipolla nell'olio, aggiungi la passata e porta a bollore.","Cuoci le polpette nel sugo a fuoco basso per 30 minuti, girandole con delicatezza."]},
+
+    {"id":"scaloppine-funghi","n":"Scaloppine ai funghi","t":"Secondi","min":30,"p":4,
+     "i":[["fettine di vitello|fettine di maiale|fettine",500,"g"],["funghi|champignon",300,"g"],["farina",null,""],["burro",40,"g"],["vino bianco",null,""],["prezzemolo",null,""],["sale",null,""]],
+     "s":["Trifola i funghi in padella con un po' di burro e mettili da parte.","Infarina le fettine e rosolale nel burro rimasto, un minuto per lato.","Sfuma con il vino, aggiungi i funghi e un goccio d'acqua e cuoci 3 minuti.","Sala e completa con prezzemolo."]},
+
+    {"id":"salsiccia-patate","n":"Salsiccia e patate al forno","t":"Secondi","min":50,"p":4,
+     "i":[["salsiccia|salsicce",600,"g"],["patate",800,"g"],["cipolla",1,""],["rosmarino",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Accendi il forno a 200 °C.","Taglia le patate a spicchi e la cipolla a fette; condiscile con olio, sale e rosmarino.","Aggiungi la salsiccia a pezzi e cuoci 40 minuti, girando a metà.","Servi quando patate e salsiccia sono ben dorate."]},
+
+    {"id":"saltimbocca","n":"Saltimbocca alla romana","t":"Secondi","min":20,"p":4,
+     "i":[["fettine di vitello|fettine",500,"g"],["prosciutto crudo",100,"g"],["salvia",8,"foglie","!"],["burro",40,"g"],["vino bianco",null,""],["farina",null,""],["sale",null,""]],
+     "s":["Su ogni fettina appoggia mezza fetta di prosciutto e una foglia di salvia, fermandole con uno stecchino.","Infarina leggermente solo il lato della carne.","Rosolale nel burro, prima dal lato della carne e poi dall'altro.","Sfuma con il vino e lascia restringere il fondo per un minuto."]},
+
+    {"id":"uova-pomodoro","n":"Uova al pomodoro","t":"Secondi","min":20,"p":4,
+     "i":[["uova",6,""],["passata di pomodoro",500,"g"],["aglio|cipolla",1,""],["basilico",null,""],["pane",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Fai un sugo con aglio, olio e passata e cuocilo 10 minuti.","Con un cucchiaio crea delle conche nel sugo e rompici dentro le uova.","Copri e cuoci a fuoco basso 5–8 minuti, finché l'albume è rappreso.","Servi con basilico e pane per la scarpetta."]},
+
+    {"id":"parmigiana","n":"Parmigiana di melanzane","t":"Secondi","min":90,"p":6,
+     "i":[["melanzane",3,""],["passata di pomodoro",700,"g"],["mozzarella",300,"g"],["parmigiano|grana",80,"g"],["basilico",null,""],["aglio",1,"spicchio"],["olio per friggere",null,""],["sale",null,""]],
+     "s":["Affetta le melanzane per il lungo, salale e lasciale scolare 30 minuti; asciugale.","Friggile (o grigliale) finché sono dorate.","Prepara un sugo semplice con aglio, olio, passata e basilico.","In una teglia alterna sugo, melanzane, mozzarella e parmigiano; cuoci a 180 °C per 30 minuti e lascia intiepidire."]},
+
+    {"id":"peperonata","n":"Peperonata","t":"Contorni","min":40,"p":4,
+     "i":[["peperoni",4,""],["cipolle|cipolla",2,""],["passata di pomodoro",200,"g"],["olio",4,"cucchiai"],["sale",null,""]],
+     "s":["Taglia i peperoni a falde e le cipolle a fette.","Falli appassire in una pentola con l'olio per 10 minuti.","Aggiungi la passata, sala e cuoci coperto per 25 minuti, mescolando ogni tanto.","Ottima anche tiepida o il giorno dopo."]},
+
+    {"id":"merluzzo-pomodoro","n":"Merluzzo al pomodoro","t":"Secondi","min":25,"p":4,
+     "i":[["merluzzo|filetti di merluzzo|pesce bianco",600,"g"],["passata di pomodoro|pomodorini",400,"g"],["aglio",1,"spicchio"],["olive",50,"g"],["prezzemolo",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Fai insaporire l'aglio nell'olio, aggiungi il pomodoro e le olive e cuoci 10 minuti.","Adagia i filetti di merluzzo nel sugo.","Copri e cuoci 8–10 minuti a fuoco basso senza girarli.","Completa con prezzemolo tritato."]},
+
+    {"id":"salmone-forno","n":"Salmone al forno con crosta di limone","t":"Secondi","min":25,"p":4,
+     "i":[["salmone",600,"g"],["limone",1,""],["pangrattato",30,"g"],["prezzemolo",null,""],["olio",2,"cucchiai"],["sale",null,""]],
+     "s":["Accendi il forno a 200 °C.","Mescola pangrattato, prezzemolo tritato, scorza di limone, olio e un pizzico di sale.","Distribuisci il composto sui tranci di salmone in una teglia.","Cuoci 12–15 minuti e servi con succo di limone."]},
+
+    {"id":"pizzaiola","n":"Fettine alla pizzaiola","t":"Secondi","min":25,"p":4,
+     "i":[["fettine di manzo|fettine",500,"g"],["passata di pomodoro",400,"g"],["aglio",1,"spicchio"],["origano",null,""],["mozzarella",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Rosola velocemente le fettine nell'olio con l'aglio e mettile da parte.","Nella stessa padella cuoci la passata con sale e origano per 10 minuti.","Rimetti le fettine nel sugo e cuoci altri 5 minuti.","Se ti piace, aggiungi qualche fetta di mozzarella e copri finché si scioglie."]},
+
+    {"id":"caprese","n":"Insalata caprese","t":"Antipasti","min":10,"p":4,
+     "i":[["mozzarella|bufala",400,"g"],["pomodori",4,""],["basilico",null,""],["origano",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Affetta mozzarella e pomodori.","Alternali in un piatto con le foglie di basilico.","Condisci con olio, sale e un pizzico di origano poco prima di servire."]},
+
+    {"id":"insalata-riso","n":"Insalata di riso","t":"Piatti unici","min":30,"p":6,
+     "i":[["riso",350,"g"],["tonno",160,"g"],["uova",3,""],["wurstel",200,"g"],["giardiniera|sottaceti",200,"g"],["mais",150,"g"],["olive",50,"g"],["olio",4,"cucchiai"],["sale",null,""]],
+     "s":["Cuoci il riso in acqua salata, scolalo al dente e raffreddalo sotto l'acqua fredda.","Rassoda le uova (9 minuti di bollore) e tagliale a spicchi.","Taglia a pezzetti wurstel e giardiniera; scola tonno e mais.","Mescola tutto con il riso e l'olio; tieni in frigo almeno mezz'ora."]},
+
+    {"id":"torta-zucchine-ricotta","n":"Torta salata zucchine e ricotta","t":"Piatti unici","min":50,"p":6,
+     "i":[["pasta sfoglia|pasta brisé|brisé",1,"rotolo"],["zucchine",3,""],["ricotta",250,"g"],["uova",2,""],["parmigiano|grana",50,"g"],["olio",2,"cucchiai"],["sale",null,""]],
+     "s":["Grattugia le zucchine e saltale in padella con l'olio per 5 minuti.","Mescola ricotta, uova, parmigiano, sale e le zucchine.","Stendi la sfoglia in una tortiera, bucherella il fondo e versa il ripieno.","Cuoci a 180 °C per 35 minuti, finché è dorata."]},
+
+    {"id":"torta-spinaci-ricotta","n":"Torta salata spinaci e ricotta","t":"Piatti unici","min":50,"p":6,
+     "i":[["pasta sfoglia|pasta brisé|brisé",1,"rotolo"],["spinaci",500,"g"],["ricotta",250,"g"],["uova",2,""],["parmigiano|grana",50,"g"],["noce moscata",null,""],["sale",null,""]],
+     "s":["Cuoci gli spinaci in padella finché appassiscono, strizzali bene e tritali.","Mescolali con ricotta, uova, parmigiano, sale e noce moscata.","Stendi la sfoglia nella tortiera e versa il ripieno.","Cuoci a 180 °C per 35 minuti."]},
+
+    {"id":"pizza","n":"Pizza margherita fatta in casa","t":"Piatti unici","min":180,"p":4,
+     "i":[["farina",500,"g"],["lievito di birra|lievito",7,"g"],["passata di pomodoro",300,"g"],["mozzarella",300,"g"],["basilico",null,""],["olio",4,"cucchiai"],["sale",10,"g"],["acqua",300,"ml"]],
+     "s":["Sciogli il lievito in acqua tiepida, aggiungi la farina, poi il sale e l'olio; impasta per 10 minuti finché è liscio.","Lascia lievitare coperto per almeno 2 ore, finché raddoppia.","Stendi l'impasto in due teglie unte, condisci con passata, sale e olio e cuoci 15 minuti a 250 °C.","Aggiungi la mozzarella e cuoci altri 5–7 minuti; basilico all'uscita dal forno."]},
+
+    {"id":"focaccia","n":"Focaccia all'olio e rosmarino","t":"Piatti unici","min":180,"p":6,
+     "i":[["farina",500,"g"],["lievito di birra|lievito",7,"g"],["acqua",350,"ml"],["rosmarino",null,""],["olio",6,"cucchiai"],["sale",12,"g"]],
+     "s":["Impasta farina, acqua con il lievito sciolto, metà dell'olio e il sale fino a ottenere un impasto morbido.","Lascia lievitare 2 ore coperto.","Stendilo in una teglia unta, premi con le dita per fare le fossette e lascia lievitare altri 30 minuti.","Condisci con olio, acqua, sale grosso e rosmarino e cuoci a 220 °C per 20–25 minuti."]},
+
+    {"id":"piadina","n":"Piadine farcite","t":"Piatti unici","min":10,"p":4,
+     "i":[["piadine|piadina",4,""],["prosciutto crudo|prosciutto cotto",120,"g"],["squacquerone|stracchino|crescenza",200,"g"],["rucola",null,""]],
+     "s":["Scalda le piadine in una padella asciutta, un minuto per lato.","Spalma il formaggio su metà piadina.","Aggiungi prosciutto e rucola e chiudi a metà.","Servi subito, finché sono calde."]},
+
+    {"id":"zucchine-trifolate","n":"Zucchine trifolate","t":"Contorni","min":20,"p":4,
+     "i":[["zucchine",4,""],["aglio",1,"spicchio"],["prezzemolo",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Taglia le zucchine a rondelle sottili.","Cuocile in padella con olio e aglio a fuoco vivace, mescolando, per 10 minuti.","Sala a fine cottura e aggiungi il prezzemolo."]},
+
+    {"id":"patate-forno","n":"Patate al forno","t":"Contorni","min":50,"p":4,
+     "i":[["patate",1,"kg"],["rosmarino",null,""],["aglio",2,"spicchi"],["olio",5,"cucchiai"],["sale",null,""]],
+     "s":["Accendi il forno a 210 °C.","Taglia le patate a spicchi, sciacquale e asciugale bene.","Condiscile con olio, sale, aglio e rosmarino in una teglia, senza sovrapporle.","Cuoci 40–45 minuti girandole a metà, finché sono croccanti."]},
+
+    {"id":"insalata-mista","n":"Insalata mista","t":"Contorni","min":10,"p":4,
+     "i":[["insalata|lattuga|misticanza",1,"cespo"],["pomodori",2,""],["carote",2,""],["mais",100,"g"],["olio",3,"cucchiai"],["aceto",null,""],["sale",null,""]],
+     "s":["Lava e asciuga l'insalata e spezzala con le mani.","Taglia i pomodori a spicchi e grattugia le carote.","Unisci tutto con il mais e condisci al momento con olio, aceto e sale."]},
+
+    {"id":"spinaci-padella","n":"Spinaci in padella","t":"Contorni","min":15,"p":4,
+     "i":[["spinaci",800,"g"],["aglio",1,"spicchio"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Lava gli spinaci (se freschi) e sgocciolali.","Scalda olio e aglio in una padella larga, aggiungi gli spinaci e lasciali appassire mescolando.","Sala e cuoci ancora 3 minuti a fuoco vivo per far evaporare l'acqua."]},
+
+    {"id":"fagiolini-pomodoro","n":"Fagiolini al pomodoro","t":"Contorni","min":30,"p":4,
+     "i":[["fagiolini",500,"g"],["passata di pomodoro",200,"g"],["cipolla",1,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Spunta i fagiolini e sbollentali 5 minuti in acqua salata.","Fai appassire la cipolla nell'olio e aggiungi la passata.","Unisci i fagiolini e cuoci coperto 15 minuti, finché sono teneri."]},
+
+    {"id":"pure","n":"Purè di patate","t":"Contorni","min":35,"p":4,
+     "i":[["patate",1,"kg"],["latte",250,"ml"],["burro",50,"g"],["parmigiano|grana",40,"g"],["noce moscata",null,""],["sale",null,""]],
+     "s":["Lessa le patate con la buccia finché sono morbide; sbucciale ancora calde.","Schiacciale con lo schiacciapatate in una pentola.","Aggiungi il latte caldo poco alla volta, il burro e il parmigiano, mescolando a fuoco basso.","Regola di sale e noce moscata."]},
+
+    {"id":"vellutata-zucca","n":"Vellutata di zucca","t":"Zuppe","min":40,"p":4,
+     "i":[["zucca",800,"g"],["patate",1,""],["cipolla",1,""],["brodo|dado",750,"ml"],["panna",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Taglia zucca, patata e cipolla a pezzi.","Falle insaporire nell'olio, poi copri con il brodo caldo.","Cuoci 25 minuti, finché tutto è morbido.","Frulla fino a renderla liscia; se vuoi aggiungi un filo di panna."]},
+
+    {"id":"zuppa-lenticchie","n":"Zuppa di lenticchie","t":"Zuppe","min":50,"p":4,
+     "i":[["lenticchie",300,"g"],["carota",1,""],["sedano",1,"costa"],["cipolla",1,""],["passata di pomodoro",100,"g"],["alloro|rosmarino",null,""],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Trita carota, sedano e cipolla e falli appassire nell'olio.","Aggiungi le lenticchie sciacquate, la passata, l'alloro e circa un litro d'acqua.","Cuoci a fuoco basso 40 minuti (meno se sono già cotte), salando alla fine.","Servi con crostini di pane e un filo d'olio."]},
+
+    {"id":"pasta-burro","n":"Pasta burro e parmigiano","t":"Primi","min":15,"p":4,
+     "i":[["pasta",320,"g"],["burro",60,"g"],["parmigiano|grana",80,"g"],["sale",null,""]],
+     "s":["Cuoci la pasta in acqua salata.","Scolala tenendo un po' d'acqua di cottura.","Mescolala con il burro a pezzetti, il parmigiano e un goccio d'acqua finché diventa cremosa."]},
+
+    {"id":"bruschette","n":"Bruschette al pomodoro","t":"Antipasti","min":15,"p":4,
+     "i":[["pane",8,"fette"],["pomodori|pomodorini",4,""],["aglio",1,"spicchio"],["basilico",null,""],["origano",null,""],["olio",4,"cucchiai"],["sale",null,""]],
+     "s":["Taglia i pomodori a cubetti e condiscili con olio, sale, basilico e origano.","Tosta le fette di pane in forno o in padella.","Strofina l'aglio sul pane caldo.","Distribuisci i pomodori sulle fette e servi subito."]},
+
+    {"id":"tiramisu","n":"Tiramisù","t":"Dolci","min":30,"p":6,
+     "i":[["mascarpone",500,"g"],["uova",4,""],["zucchero",100,"g"],["savoiardi",300,"g"],["caffè",300,"ml"],["cacao amaro|cacao",null,""]],
+     "s":["Prepara il caffè e lascialo raffreddare.","Monta i tuorli con lo zucchero finché sono chiari, poi unisci il mascarpone.","Monta gli albumi a neve e incorporali delicatamente alla crema.","Inzuppa velocemente i savoiardi nel caffè e alterna strati di savoiardi e crema; spolvera di cacao e tieni in frigo almeno 4 ore."]},
+
+    {"id":"torta-mele","n":"Torta di mele","t":"Dolci","min":70,"p":8,
+     "i":[["farina",250,"g"],["zucchero",150,"g"],["uova",3,""],["burro",100,"g"],["latte",100,"ml"],["mele",3,""],["lievito per dolci",1,"bustina"],["limone",1,""]],
+     "s":["Accendi il forno a 180 °C e imburra una tortiera.","Monta uova e zucchero, poi aggiungi il burro fuso, il latte, la scorza di limone e infine farina e lievito setacciati.","Sbuccia le mele: metà a dadini nell'impasto, metà a fettine sopra.","Cuoci 45 minuti; fai la prova stecchino prima di sfornare."]},
+
+    {"id":"ciambellone","n":"Ciambellone","t":"Dolci","min":60,"p":8,
+     "i":[["farina",300,"g"],["zucchero",200,"g"],["uova",4,""],["latte",150,"ml"],["olio di semi",120,"ml"],["lievito per dolci",1,"bustina"],["limone",1,""]],
+     "s":["Accendi il forno a 180 °C e ungi lo stampo a ciambella.","Monta uova e zucchero finché sono spumosi.","Aggiungi a filo l'olio e il latte, la scorza di limone, poi farina e lievito.","Cuoci 40–45 minuti e lascia raffreddare prima di sformare."]},
+
+    {"id":"crepes","n":"Crêpes dolci","t":"Dolci","min":30,"p":4,
+     "i":[["farina",125,"g"],["latte",250,"ml"],["uova",2,""],["burro",20,"g"],["nutella|crema spalmabile|marmellata",null,""]],
+     "s":["Sbatti le uova con il latte, poi aggiungi la farina setacciata e il burro fuso, senza grumi.","Lascia riposare la pastella 20 minuti.","In una padella antiaderente unta versa un mestolino di pastella e falla roteare; cuoci un minuto per lato.","Farcisci con crema spalmabile o marmellata."]},
+
+    {"id":"panna-cotta","n":"Panna cotta","t":"Dolci","min":20,"p":6,
+     "i":[["panna",500,"ml"],["zucchero",80,"g"],["colla di pesce|gelatina",8,"g"],["vanillina|vaniglia",null,""],["frutti di bosco|caramello",null,""]],
+     "s":["Ammolla la gelatina in acqua fredda per 10 minuti.","Scalda la panna con zucchero e vaniglia senza farla bollire.","Togli dal fuoco e sciogli la gelatina strizzata nella panna.","Versa negli stampini e lascia in frigo almeno 4 ore; servi con frutti di bosco o caramello."]},
+
+    {"id":"biscotti-frolla","n":"Biscotti di pasta frolla","t":"Dolci","min":45,"p":6,
+     "i":[["farina",300,"g"],["burro",150,"g"],["zucchero",120,"g"],["uova",1,""],["limone",1,""]],
+     "s":["Impasta velocemente farina, burro freddo a pezzetti, zucchero, uovo e scorza di limone.","Avvolgi la frolla nella pellicola e tienila in frigo 30 minuti.","Stendila e ritaglia i biscotti con le formine.","Cuoci a 180 °C per 12–15 minuti, finché sono appena dorati."]},
+
+    {"id":"pancake","n":"Pancake","t":"Colazione","min":20,"p":4,
+     "i":[["farina",200,"g"],["latte",250,"ml"],["uova",2,""],["zucchero",20,"g"],["lievito per dolci",8,"g"],["burro",20,"g"],["miele|sciroppo d'acero|marmellata",null,""]],
+     "s":["Mescola farina, zucchero e lievito.","A parte sbatti uova, latte e burro fuso, poi uniscili agli ingredienti secchi senza lavorare troppo.","Cuoci un mestolino di pastella per volta in padella unta: giralo quando compaiono le bollicine.","Servi con miele, sciroppo o marmellata."]},
+
+    {"id":"latte-biscotti-porridge","n":"Porridge di avena","t":"Colazione","min":10,"p":2,
+     "i":[["fiocchi d'avena|avena",80,"g"],["latte",400,"ml"],["banana|mela|frutta",1,""],["miele",null,""]],
+     "s":["Metti in un pentolino avena e latte.","Cuoci a fuoco basso 5 minuti mescolando, finché si addensa.","Servi con frutta a pezzetti e un filo di miele."]},
+
+    {"id":"pasta-ricotta","n":"Pasta con ricotta e pomodorini","t":"Primi","min":20,"p":4,
+     "i":[["pasta",320,"g"],["ricotta",250,"g"],["pomodorini|pomodori",250,"g"],["basilico",null,""],["parmigiano|grana",30,"g"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Taglia i pomodorini a metà e falli saltare 5 minuti in padella con l'olio e un pizzico di sale.","In una ciotola ammorbidisci la ricotta con un mestolo d'acqua di cottura.","Scola la pasta e condiscila con la crema di ricotta e i pomodorini.","Completa con basilico e formaggio grattugiato."]},
+
+    {"id":"cotechino-lenticchie","n":"Cotechino con lenticchie","t":"Secondi","min":60,"p":4,
+     "i":[["cotechino|zampone",1,""],["lenticchie",300,"g"],["cipolla",1,""],["carota",1,""],["sedano",1,"costa"],["passata di pomodoro",100,"g"],["olio",3,"cucchiai"],["sale",null,""]],
+     "s":["Cuoci il cotechino come indicato sulla confezione (quello precotto bastano circa 20 minuti in acqua bollente).","Fai appassire le verdure tritate nell'olio, aggiungi lenticchie, passata e acqua a coprire.","Cuoci le lenticchie finché sono tenere e ben insaporite.","Servi il cotechino a fette sopra le lenticchie."]}
+  ]
+}

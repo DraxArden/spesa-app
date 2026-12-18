@@ -9,6 +9,9 @@ Web app per gestire la spesa di casa, da installare sul telefono come un'app nor
   Quando un prodotto finisce lo metti in lista con un tocco; dopo la spesa sposti tutto il carrello in inventario.
 - **Scansione dei codici a barre**: in "In casa" inquadri i prodotti uno dopo l'altro; i nomi arrivano gratis da
   Open Food Facts senza marca (es. "Passata di pomodoro, 700 g"). I prodotti sconosciuti li scrivi una volta e la casa li impara.
+- **Ricette**: oltre 60 ricette di casa italiane confrontate con quello che hai in inventario (prima quelle che usano
+  cose in scadenza), ricerca per nome o ingrediente, porzioni regolabili e un tocco per mettere in lista gli ingredienti
+  mancanti. Puoi aggiungere le tue ricette, che si sincronizzano con tutta la casa.
 - **Prodotti con foto**: fotografi i prodotti che comprate di solito, così chi va a fare la spesa prende quello giusto.
 - **Condivisione con QR code**: chi crea la casa mostra un QR, l'altro lo inquadra dall'app (o con la fotocamera
   del telefono) ed entra nella casa. Da lì in poi tutti vedono le stesse liste, lo stesso inventario e le stesse foto.
@@ -91,6 +94,7 @@ e apri `http://localhost:8000`. La fotocamera funziona solo su `https` o `localh
 | `app.js` | tutta la logica: case, liste, inventario, foto, sincronizzazione GitHub, QR |
 | `style.css` | grafica (chiara e scura automatica) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | installazione come app e uso offline |
+| `ricette.json` | la raccolta di ricette di casa |
 | `cat.js`, `img/gattino.png` | il gattino in pixel art e le sue scenette |
 | `lib/qrcode.js`, `lib/jsQR.js` | creazione e lettura dei QR code (librerie open source MIT) |
 | `lib/zxing.min.js` | lettura dei codici a barre dove il telefono non ha un lettore integrato (ZXing, Apache 2.0) |
