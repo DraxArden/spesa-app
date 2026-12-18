@@ -23,7 +23,7 @@ try { S = JSON.parse(localStorage.getItem(LS_KEY)) || fresh(); } catch { S = fre
 S.settings ||= { repo: '', token: '', branch: 'main' };
 const save = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
 
-const ui = { yt: null, view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40, rq: '', rf: 'ho' };
+const ui = { ra: null, yt: null, view: 'home', houseId: null, tab: 'list', listId: null, loc: 'Tutti', q: '', pq: '', oq: '', ost: 'tutti', omax: 40, rq: '', rf: 'ho' };
 
 const live = (h, col) => Object.values(h[col] || {}).filter((o) => !o.del);
 const byName = (a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' });
@@ -307,6 +307,7 @@ const IC = {
   box: '<path d="M4 8 12 4l8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   chef: '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M2 11h20M9 4c-.7.8-.7 1.7 0 2.5M13 4c-.7.8-.7 1.7 0 2.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   play: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -573,7 +574,7 @@ function matches(o, q, loose) {
   const ot = o._k || (o._k = toks(`${o.nome} ${o.marca}`));
   return ws.every((w) => {
     const st = w.length > 3 ? w.slice(0, -1) : w;
-    return ot.some((t) => (loose && t.startsWith(w)) || (t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length))));
+    return ot.some((t) => t === w || (loose && t.startsWith(w)) || (t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length))));
   });
 }
 // per gli avvisi nella lista: la prima parola cercata deve stare all'inizio del nome dell'offerta
@@ -582,7 +583,7 @@ function headMatch(o, q, n = 2) {
   if (!w) return false;
   const st = w.length > 3 ? w.slice(0, -1) : w;
   const head = toks(o.nome).filter((t) => t.length >= 3 && !/^\d/.test(t)).slice(0, n);
-  return head.some((t) => t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length)));
+  return head.some((t) => t === w || (t.startsWith(st) && /^[aeiou]{0,2}$/.test(t.slice(st.length))));
 }
 const liveOffers = () => { const today = new Date().toISOString().slice(0, 10); return (OFF.data?.offerte || []).filter((o) => !o.al || o.al >= today); };
 const storePill = (k) => { const [n, bg, fg] = NEGOZI[k] || [k, '#555', '#fff']; return `<span class="store" style="background:${bg};color:${fg}">${esc(n)}</span>`; };
@@ -957,19 +958,24 @@ const fmtIngQty = (q, u, f) => {
   return `${fmtQty(v)}${u ? ' ' + u : ''}`;
 };
 
+const AREE = { Asia: ['Cina', 'Giappone', 'Thailandia', 'India', 'Corea', 'Vietnam', 'Indonesia'], Americhe: ['Messico', 'Stati Uniti', 'Brasile', 'Perù'],
+  Europa: ['Spagna', 'Francia', 'Grecia', 'Ungheria', 'Regno Unito'], 'Africa e Medio Oriente': ['Medio Oriente', 'Turchia', 'Marocco'] };
+const areaOf = (c) => Object.keys(AREE).find((a) => AREE[a].includes(c)) || 'Altri paesi';
 const RTYPES = ['Primi', 'Secondi', 'Contorni', 'Zuppe', 'Piatti unici', 'Antipasti', 'Dolci', 'Colazione'];
 function viewRecipes(h) {
   loadRecipes();
   const search = `<div class="add-row"><input id="ric-search" type="search" placeholder="Cerca una ricetta o un ingrediente…" value="${esc(ui.rq)}" data-input="rq" autocomplete="off" aria-label="Cerca ricette" enterkeyhint="search"><button class="btn primary" data-act="import-recipe" aria-label="Importa una ricetta da un link o da un testo">${icon('download', 22, 2.4)}</button><button class="btn dark" data-act="new-recipe" aria-label="Nuova ricetta">${icon('plus', 24, 3)}</button></div>`;
   if (!RIC.list) return search + `<div class="empty"><div class="big">${icon('chef', 34)}</div>${RIC.err ? esc(RIC.err) : 'Carico le ricette…'}</div>`;
   const inv = invIndex(h);
-  const filters = [['ho', 'Con quello che ho'], ['tutte', 'Tutte'], ...RTYPES.map((t) => [t, t]), ['mie', 'Le mie']];
+  const filters = [['ho', 'Con quello che ho'], ['tutte', 'Tutte'], ['mondo', 'Dal mondo'], ...RTYPES.map((t) => [t, t]), ['mie', 'Le mie']];
   if (!live(h, 'recipes').length) filters.pop();
-  const chips = `<div class="chips">${filters.map(([k, l]) => `<button class="chip ${ui.rf === k ? 'on' : ''}" data-act="ric-filter" data-f="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  const chips = `<div class="chips">${filters.map(([k, l]) => `<button class="chip ${ui.rf === k ? 'on' : ''}" data-act="ric-filter" data-f="${esc(k)}">${k === 'mondo' ? icon('globe', 15, 2.4) + ' ' : ''}${esc(l)}</button>`).join('')}</div>`
+    + (ui.rf === 'mondo' ? `<div class="chips sub">${['Tutto il mondo', ...Object.keys(AREE)].map((a) => `<button class="chip ${(ui.ra || 'Tutto il mondo') === a ? 'on' : ''}" data-act="ric-area" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>` : '');
   const q = ui.rq.trim();
   let list = allRecipes(h).map((r) => ({ r, m: recipeMatch(inv, r) }));
-  if (q) list = list.filter(({ r }) => matches({ nome: r.n, marca: r.i.map((x) => x[0].replace(/\|/g, ' ')).join(' ') }, q, true));
+  if (q) list = list.filter(({ r }) => matches({ nome: r.n, marca: `${r.c || ''} ${r.c ? areaOf(r.c) : ''} ${r.i.map((x) => x[0].replace(/\|/g, ' ')).join(' ')}` }, q, true));
   if (ui.rf === 'mie') list = list.filter(({ r }) => r.own);
+  else if (ui.rf === 'mondo') list = list.filter(({ r }) => r.c && (!ui.ra || ui.ra === 'Tutto il mondo' || areaOf(r.c) === ui.ra));
   else if (RTYPES.includes(ui.rf)) list = list.filter(({ r }) => r.t === ui.rf);
   else if (ui.rf === 'ho' && !q) list = list.filter(({ m }) => m.score >= 0.5 && m.missing.length <= 2);
   list.sort((a, b) => (b.m.expiring.length > 0) - (a.m.expiring.length > 0) || b.m.score - a.m.score || a.m.missing.length - b.m.missing.length || a.r.n.localeCompare(b.r.n, 'it'));
@@ -979,7 +985,7 @@ function viewRecipes(h) {
   const card = ({ r, m }) => {
     const ok = !m.missing.length;
     return `<button class="rcard" data-act="open-recipe" data-id="${esc(r.id)}">
-      <span class="rtop"><span class="tag">${esc(r.t)}</span><span class="imeta">${icon('clock', 13, 2.4)} ${r.min} min · ${r.p} pers.</span>${r.own ? '<span class="tag ok">mia</span>' : ''}</span>
+      <span class="rtop"><span class="tag">${esc(r.t)}</span>${r.c ? `<span class="tag world">${icon('globe', 12, 2.4)} ${esc(r.c)}</span>` : ''}<span class="imeta">${icon('clock', 13, 2.4)} ${r.min} min · ${r.p} pers.</span>${r.own ? '<span class="tag ok">mia</span>' : ''}</span>
       <span class="rname">${esc(r.n)}</span>
       <span class="rbar"><i style="width:${Math.round(m.score * 100)}%"></i></span>
       <span class="imeta">${ok ? `<b class="okc">${icon('check', 14, 3)} ${m.extra.length ? 'Hai l’essenziale' : 'Hai tutto'}</b>${m.extra.length ? ` · manca ${esc(m.extra.slice(0, 2).map(ingFirst).join(', ').toLowerCase())}` : ''}` : `Mancano: ${esc(m.missing.slice(0, 3).map(ingFirst).join(', ').toLowerCase())}${m.missing.length > 3 ? ` e altri ${m.missing.length - 3}` : ''}`}</span>
@@ -1022,7 +1028,7 @@ function openRecipe(h, id) {
       }).join('');
       const n = Object.values(sel).filter(Boolean).length;
       $('#rbody', m).innerHTML = `
-        <div class="rmeta"><span class="tag">${esc(r.t)}</span><span class="imeta">${icon('clock', 14, 2.4)} ${r.min} minuti</span>
+        <div class="rmeta"><span class="tag">${esc(r.t)}</span>${r.c ? `<span class="tag world">${icon('globe', 12, 2.4)} ${esc(r.c)}</span>` : ''}<span class="imeta">${icon('clock', 14, 2.4)} ${r.min} minuti</span>
           <span class="stepper" style="margin-left:auto"><button data-pp="-1" aria-label="Meno persone">−</button><span class="q">${people}</span><button data-pp="1" aria-label="Più persone">+</button></span><span class="imeta">persone</span></div>
         <div class="section-title"><span>Ingredienti</span><span class="small">spunta cosa mettere in lista</span></div>
         <div class="rings">${rows}</div>
@@ -1078,6 +1084,7 @@ function recipeForm(h, r, pre) {
       <div class="field"><label for="rf-p">Persone</label><input id="rf-p" inputmode="numeric" value="${o.p}"></div>
       <div class="field"><label for="rf-min">Minuti</label><input id="rf-min" inputmode="numeric" value="${o.min}"></div>
     </div>
+    <div class="field"><label for="rf-c">Paese (facoltativo, per le ricette dal mondo)</label><input id="rf-c" list="rf-paesi" value="${esc(o.c || '')}" placeholder="es. Giappone"><datalist id="rf-paesi">${Object.values(AREE).flat().map((c) => `<option value="${c}">`).join('')}</datalist></div>
     <div class="field"><label for="rf-i">Ingredienti, uno per riga</label><textarea id="rf-i" rows="7" placeholder="320 g spaghetti&#10;4 uova&#10;150 g guanciale&#10;sale">${esc(ingText)}</textarea>
       <div class="hint">Scrivi quantità e nome, come “200 g farina” o “2 uova”. Per gli ingredienti senza quantità scrivi solo il nome.</div></div>
     <div class="field"><label for="rf-s">Procedimento, un passaggio per riga</label><textarea id="rf-s" rows="6">${esc(o.s.join('\n'))}</textarea></div>
@@ -1090,6 +1097,8 @@ function recipeForm(h, r, pre) {
       o.t = $('#rf-t', m).value;
       o.p = Math.max(1, parseNum($('#rf-p', m).value, 4));
       o.min = Math.max(1, parseNum($('#rf-min', m).value, 30));
+      o.c = $('#rf-c', m).value.trim();
+      if (!o.c) delete o.c;
       o.i = $('#rf-i', m).value.split('\n').map(parseIngAny).filter(Boolean);
       o.s = $('#rf-s', m).value.split('\n').map((x) => x.trim()).filter(Boolean);
       if (!o.i.length) { toast('Aggiungi almeno un ingrediente'); return; }
@@ -1763,7 +1772,8 @@ document.addEventListener('click', (e) => {
     }
     case 'loc': ui.loc = b.dataset.loc; return render();
     case 'new-prod': return editForm('prod', null);
-    case 'ric-filter': ui.rf = b.dataset.f; return render();
+    case 'ric-filter': ui.rf = b.dataset.f; ui.ra = null; return render();
+    case 'ric-area': ui.ra = b.dataset.a; return render();
     case 'open-recipe': return openRecipe(h, id);
     case 'new-recipe': return recipeForm(h, null);
     case 'import-recipe': return importModal(h);

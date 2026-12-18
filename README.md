@@ -9,7 +9,7 @@ Web app per gestire la spesa di casa, da installare sul telefono come un'app nor
   Quando un prodotto finisce lo metti in lista con un tocco; dopo la spesa sposti tutto il carrello in inventario.
 - **Scansione dei codici a barre**: in "In casa" inquadri i prodotti uno dopo l'altro; i nomi arrivano gratis da
   Open Food Facts senza marca (es. "Passata di pomodoro, 700 g"). I prodotti sconosciuti li scrivi una volta e la casa li impara.
-- **Ricette**: oltre 60 ricette di casa italiane confrontate con quello che hai in inventario (prima quelle che usano
+- **Ricette**: oltre 200 ricette, italiane (anche abruzzesi) e dal mondo (Asia, Americhe, Europa, Africa e Medio Oriente), confrontate con quello che hai in inventario (prima quelle che usano
   cose in scadenza), ricerca per nome o ingrediente, porzioni regolabili e un tocco per mettere in lista gli ingredienti
   mancanti. Puoi aggiungere le tue ricette, che si sincronizzano con tutta la casa.
 - **Importare ricette**: incolla il testo di una ricetta (da un sito, un messaggio, un PDF) oppure il **link** di un sito di

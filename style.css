@@ -242,6 +242,11 @@ button.thumb-btn { border-radius: 14px; flex: none; }
 .steps li::marker { font-weight: 900; color: var(--house); }
 textarea { resize: vertical; font-weight: 600; line-height: 1.4; }
 
+/* Ricette dal mondo */
+.tag.world { background: #E3ECFA; color: #24508F; display: inline-flex; align-items: center; gap: 3px; }
+.chips.sub { margin-top: -4px; }
+.chips.sub .chip { font-size: 13px; padding: 6px 12px; min-height: 34px; }
+
 /* YouTube */
 .btn.yt { background: #CC0000; color: #fff; width: 100%; margin-top: 12px; text-decoration: none; }
 .ytbox { background: var(--card); border-radius: 20px; padding: 12px 14px; box-shadow: var(--shadow); margin-bottom: 12px; }
